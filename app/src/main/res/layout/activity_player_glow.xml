@@ -184,14 +184,16 @@
             android:outlineAmbientShadowColor="#FF000000"
             android:outlineSpotShadowColor="#FF000000"
             android:paddingStart="16dp"
-            android:paddingTop="12dp"
+            android:paddingTop="16dp"
             android:paddingEnd="16dp"
             android:paddingBottom="16dp">
 
+            <!-- Source row, inset from the card's rounded corners; speaker on the right -->
             <LinearLayout
-                android:layout_width="wrap_content"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="2dp"
+                android:layout_marginStart="6dp"
+                android:layout_marginTop="2dp"
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
 
@@ -202,14 +204,27 @@
 
                 <TextView
                     android:id="@+id/source"
-                    android:layout_width="wrap_content"
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="6dp"
+                    android:layout_weight="1"
                     android:ellipsize="end"
                     android:fontFamily="@font/manrope_bold"
                     android:maxLines="1"
                     android:textColor="#B3FFFFFF"
                     android:textSize="11.5sp" />
+
+                <ImageButton
+                    android:id="@+id/volume"
+                    android:layout_width="38dp"
+                    android:layout_height="38dp"
+                    android:layout_marginTop="-6dp"
+                    android:layout_marginEnd="-2dp"
+                    android:layout_marginBottom="-6dp"
+                    android:background="@drawable/bg_volume_btn"
+                    android:contentDescription="@string/volume"
+                    android:scaleType="center"
+                    android:src="@drawable/ic_volume_small" />
             </LinearLayout>
 
             <com.example.lockplayer.PulseTimelineView

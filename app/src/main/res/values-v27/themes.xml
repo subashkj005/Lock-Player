@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 8.1+: a see-through window is allowed with a fixed orientation (8.0 would crash). -->
+    <style name="Theme.LockPlayer.Player" parent="@android:style/Theme.Material.NoActionBar.Fullscreen">
+        <item name="android:colorAccent">@color/accent</item>
+        <item name="android:navigationBarColor">@color/bg</item>
+        <item name="android:fontFamily">@font/manrope</item>
+        <!-- See-through window so the lock screen shows while swiping up to close.
+             The player's own background is opaque, so it looks the same otherwise. -->
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowAnimationStyle">@null</item>
+    </style>
+</resources>

@@ -70,6 +70,16 @@
                 android:orientation="horizontal">
 
                 <ImageButton
+                    android:id="@+id/volume"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:layout_marginEnd="10dp"
+                    android:background="@drawable/bg_round_glass_strong"
+                    android:contentDescription="@string/volume"
+                    android:scaleType="center"
+                    android:src="@drawable/ic_volume" />
+
+                <ImageButton
                     android:id="@+id/close"
                     android:layout_width="48dp"
                     android:layout_height="48dp"

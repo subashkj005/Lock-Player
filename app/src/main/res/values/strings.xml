@@ -52,4 +52,5 @@
     <string name="change">Change ›</string>
     <string name="choose_style">Choose player style</string>
     <string name="choose_style_sub">Tap a style to use it on the lock screen</string>
+    <string name="volume">Volume</string>
 </resources>

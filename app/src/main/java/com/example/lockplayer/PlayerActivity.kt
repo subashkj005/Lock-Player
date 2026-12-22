@@ -19,13 +19,21 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.media.AudioManager
+import android.view.Gravity
+import android.view.MotionEvent
+import android.view.VelocityTracker
 import android.view.View
+import android.view.ViewConfiguration
+import android.widget.FrameLayout
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.SeekBar
 import android.widget.TextView
+
+import kotlin.math.abs
 
 /**
  * Full-screen remote shown over the lock screen. Controls other apps' sessions only.
@@ -61,6 +69,20 @@ class PlayerActivity : Activity() {
 
     // Glow only
     private var notifs: NotifStack? = null
+
+    // Volume
+    private var volumeBtn: ImageButton? = null
+    private var volumePopup: VolumeSliderView? = null
+    private val hideVolume = Runnable { showVolume(false) }
+
+    // Swipe up to close
+    private var swipeCandidate = false
+    private var swiping = false
+    private var swipeDownX = 0f
+    private var swipeDownY = 0f
+    private var swipeProgress = 0f
+    private var swipeAnim: ValueAnimator? = null
+    private var swipeTracker: VelocityTracker? = null
 
     /** Set when play was tapped; if playback hasn't started by then, the app is asleep. */
     private val wakeCheck = Runnable { checkStillAsleep() }
@@ -163,6 +185,11 @@ class PlayerActivity : Activity() {
         handler.removeCallbacks(wakeCheck)
         seek?.removeCallbacks(smoothSeek)
         notifs?.detach()
+        handler.removeCallbacks(hideVolume)
+        volumePopup?.visibility = View.GONE
+        swipeAnim?.cancel()
+        if (swiping || swipeProgress > 0f) applySwipe(0f)
+        swiping = false
         wakeBanner.visibility = View.GONE
         MediaHub.removeListener(hubListener)
         MediaHub.playerShowing = false
@@ -206,6 +233,215 @@ class PlayerActivity : Activity() {
             insets
         }
         root.requestApplyInsets()
+    }
+
+    // ---------------------------------------------------------------- Volume
+
+    private fun setupVolume() {
+        val btn = findViewById<ImageButton>(R.id.volume)
+        volumeBtn = btn
+        val d = resources.displayMetrics.density
+        val popup = VolumeSliderView(this).apply {
+            visibility = View.GONE
+            elevation = 30 * d
+            onChange = { level ->
+                setVolume(level)
+                handler.removeCallbacks(hideVolume)
+                handler.postDelayed(hideVolume, VOLUME_HIDE_MS)
+            }
+        }
+        (root as? FrameLayout)?.addView(popup, FrameLayout.LayoutParams((54 * d).toInt(), (210 * d).toInt()))
+        volumePopup = popup
+        btn?.setOnClickListener { showVolume(popup.visibility != View.VISIBLE) }
+    }
+
+    /** Media volume of the current app: its own remote volume, else the phone's music stream. */
+    private fun readVolume(): Pair<Int, Int> {
+        val info = MediaHub.current?.playbackInfo
+        if (info != null && info.playbackType == MediaController.PlaybackInfo.PLAYBACK_TYPE_REMOTE) {
+            return info.currentVolume to info.maxVolume
+        }
+        val am = getSystemService(AudioManager::class.java)
+        return am.getStreamVolume(AudioManager.STREAM_MUSIC) to am.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+    }
+
+    private fun setVolume(level: Int) {
+        val c = MediaHub.current
+        val info = c?.playbackInfo
+        if (info != null && info.playbackType == MediaController.PlaybackInfo.PLAYBACK_TYPE_REMOTE) {
+            c.setVolumeTo(level, 0)
+        } else {
+            try {
+                getSystemService(AudioManager::class.java).setStreamVolume(AudioManager.STREAM_MUSIC, level, 0)
+            } catch (e: SecurityException) {
+                // Do Not Disturb can block volume changes.
+            }
+        }
+    }
+
+    /** Pops the slider next to the speaker: above it when the button is low, below when high. */
+    private fun showVolume(show: Boolean) {
+        val popup = volumePopup ?: return
+        val btn = volumeBtn ?: return
+        handler.removeCallbacks(hideVolume)
+        if (!show) {
+            if (popup.visibility == View.VISIBLE) {
+                popup.animate().alpha(0f).scaleY(0.9f).setDuration(150)
+                    .withEndAction { popup.visibility = View.GONE }.start()
+            }
+            btn.isActivated = false
+            btn.isSelected = false
+            return
+        }
+        val (cur, max) = readVolume()
+        popup.setLevel(cur, max)
+        val d = resources.displayMetrics.density
+        val rl = IntArray(2).also { root.getLocationInWindow(it) }
+        val bl = IntArray(2).also { btn.getLocationInWindow(it) }
+        val bx = bl[0] - rl[0]
+        val by = bl[1] - rl[1]
+        val w = (54 * d).toInt()
+        val h = (210 * d).toInt()
+        val gap = (10 * d).toInt()
+        val x = (bx + btn.width / 2 - w / 2).coerceIn(gap, root.width - w - gap)
+        val below = by < root.height / 2
+        val y = if (below) by + btn.height + gap else by - h - gap
+        (popup.layoutParams as FrameLayout.LayoutParams).apply {
+            gravity = Gravity.TOP or Gravity.START
+            leftMargin = x
+            topMargin = y.coerceAtLeast(gap)
+        }
+        popup.requestLayout()
+        popup.pivotY = if (below) 0f else h.toFloat()
+        popup.alpha = 0f
+        popup.scaleY = 0.9f
+        popup.visibility = View.VISIBLE
+        popup.animate().alpha(1f).scaleY(1f).setDuration(170).start()
+        handler.postDelayed(hideVolume, VOLUME_HIDE_MS)
+    }
+
+    // ---------------------------------------------------------------- Swipe up to close
+
+    private fun addGrabBar() {
+        val d = resources.displayMetrics.density
+        val bar = View(this).apply { setBackgroundResource(R.drawable.grab_bar) }
+        (root as? FrameLayout)?.addView(
+            bar,
+            FrameLayout.LayoutParams((46 * d).toInt(), (5 * d).toInt(), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
+                .apply { bottomMargin = (9 * d).toInt() },
+        )
+    }
+
+    /** True if the touch starts on something that has its own gestures or taps. */
+    private fun onInteractive(x: Float, y: Float): Boolean {
+        val views = listOfNotNull(
+            panel, seek, pulse, volumePopup, play.parent as? View,
+            findViewById<View>(R.id.notif_overlay)?.takeIf { it.visibility == View.VISIBLE },
+        )
+        val r = android.graphics.Rect()
+        return views.any { v -> v.visibility == View.VISIBLE && v.getGlobalVisibleRect(r) && r.contains(x.toInt(), y.toInt()) }
+    }
+
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        if (!::root.isInitialized) return super.dispatchTouchEvent(ev)
+        val popup = volumePopup
+        if (ev.actionMasked == MotionEvent.ACTION_DOWN && popup?.visibility == View.VISIBLE) {
+            val r = android.graphics.Rect()
+            val inPopup = popup.getGlobalVisibleRect(r) && r.contains(ev.rawX.toInt(), ev.rawY.toInt())
+            val inBtn = volumeBtn?.let { it.getGlobalVisibleRect(r) && r.contains(ev.rawX.toInt(), ev.rawY.toInt()) } == true
+            if (!inPopup && !inBtn) {
+                showVolume(false)
+                return true
+            }
+        }
+        when (ev.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                swipeAnim?.cancel()
+                swiping = false
+                swipeDownX = ev.rawX
+                swipeDownY = ev.rawY
+                swipeCandidate = !onInteractive(ev.rawX, ev.rawY)
+                swipeTracker?.recycle()
+                swipeTracker = VelocityTracker.obtain().also { it.addMovement(ev) }
+            }
+            MotionEvent.ACTION_MOVE -> {
+                swipeTracker?.addMovement(ev)
+                val dy = swipeDownY - ev.rawY
+                val dx = abs(ev.rawX - swipeDownX)
+                if (swipeCandidate && !swiping &&
+                    dy > ViewConfiguration.get(this).scaledTouchSlop * 1.5f && dy > dx * 1.3f
+                ) {
+                    swiping = true
+                    val cancel = MotionEvent.obtain(ev).apply { action = MotionEvent.ACTION_CANCEL }
+                    super.dispatchTouchEvent(cancel)
+                    cancel.recycle()
+                    swipeDownY = ev.rawY // progress starts here: no jump
+                }
+                if (swiping) {
+                    applySwipe(((swipeDownY - ev.rawY) / (root.height * SWIPE_FRACTION)).coerceAtLeast(0f))
+                    return true
+                }
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                val t = swipeTracker
+                swipeTracker = null
+                if (swiping) {
+                    swiping = false
+                    t?.addMovement(ev)
+                    t?.computeCurrentVelocity(1000)
+                    val vy = t?.yVelocity ?: 0f
+                    t?.recycle()
+                    val fling = vy < -1200 * resources.displayMetrics.density && swipeProgress > 0.15f
+                    if (ev.actionMasked == MotionEvent.ACTION_UP && (swipeProgress >= 1f || fling)) {
+                        animateSwipe(1.25f) { closeBySwipe() }
+                    } else {
+                        animateSwipe(0f, null)
+                    }
+                    return true
+                }
+                t?.recycle()
+            }
+        }
+        return super.dispatchTouchEvent(ev)
+    }
+
+    /** 0 = sharp player; 1 = blurred and mostly see-through; beyond 1 fades out fully. */
+    private fun applySwipe(p: Float) {
+        swipeProgress = p
+        val d = resources.displayMetrics.density
+        root.alpha = when {
+            p <= 1f -> 1f - 0.72f * p
+            else -> (0.28f * (1f - (p - 1f) / 0.25f)).coerceAtLeast(0f)
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val radius = p.coerceAtMost(1.25f) * 30f * d
+            root.setRenderEffect(
+                if (radius < 0.5f) null else RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP)
+            )
+        }
+    }
+
+    private fun animateSwipe(target: Float, end: (() -> Unit)?) {
+        swipeAnim?.cancel()
+        swipeAnim = ValueAnimator.ofFloat(swipeProgress, target).apply {
+            duration = if (target > 0f) 240 else 200
+            interpolator = android.view.animation.DecelerateInterpolator()
+            addUpdateListener { applySwipe(it.animatedValue as Float) }
+            addListener(object : android.animation.AnimatorListenerAdapter() {
+                private var cancelled = false
+                override fun onAnimationCancel(animation: android.animation.Animator) { cancelled = true }
+                override fun onAnimationEnd(animation: android.animation.Animator) {
+                    if (!cancelled) end?.invoke()
+                }
+            })
+            start()
+        }
+    }
+
+    private fun closeBySwipe() {
+        closeByUser()
+        @Suppress("DEPRECATION")
+        overridePendingTransition(0, 0)
     }
 
     /** Not a user close: the player may come back when the call ends. */
@@ -301,6 +537,10 @@ class PlayerActivity : Activity() {
         }
 
         applyCutoutPadding()
+        setupVolume()
+        addGrabBar()
+        swiping = false
+        swipeProgress = 0f
         notifs?.detach()
         notifs = findViewById<ViewGroup>(R.id.notif_overlay)?.let { ov ->
             NotifStack(this, ov, art) { item -> openNotification(item) }
@@ -498,6 +738,10 @@ class PlayerActivity : Activity() {
 
         pulse?.accent = p.accent
         pulse?.trackColor = alpha(p.onSurface, 0.25f)
+        volumeBtn?.imageTintList = light
+        if (!glow) volumeBtn?.background = RippleDrawable(ripple, oval(alpha(p.accent, 0.14f)), null)
+        volumePopup?.panelColor = blendOpaque(p.mid, p.accent, 0.24f)
+        volumePopup?.accent = blendOpaque(p.onSurface, p.accent, 0.12f)
     }
 
     private fun blendOpaque(a: Int, b: Int, t: Float): Int {
@@ -602,6 +846,8 @@ class PlayerActivity : Activity() {
     }
 
     companion object {
+        private const val VOLUME_HIDE_MS = 3000L
+        private const val SWIPE_FRACTION = 0.33f
         private const val TICK_MS = 500L
         private const val SEEK_HOLD_MS = 1500L
         private const val WAKE_CHECK_MS = 1500L
