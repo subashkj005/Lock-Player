@@ -70,6 +70,15 @@ class PlayerActivity : Activity() {
     // Glow only
     private var notifs: NotifStack? = null
 
+    // Glow: art swipe, title shine, art cross-fade
+    private var shimmer: TitleShimmer? = null
+    private var artSwiping = false
+    private var artAnim: android.animation.Animator? = null
+    private var skipPending = false
+    private var artChangedSinceSkip = false
+    private var awaitingArt = false
+    private val giveUpWaiting = Runnable { stopAwaitingArt() }
+
     // Volume
     private var volumeBtn: ImageButton? = null
     private var volumePopup: VolumeSliderView? = null
@@ -172,6 +181,7 @@ class PlayerActivity : Activity() {
         MediaHub.addListener(hubListener)
         render()
         notifs?.attach()
+        shimmer?.start()
         handler.post(ticker)
         seek?.postOnAnimation(smoothSeek)
     }
@@ -185,6 +195,8 @@ class PlayerActivity : Activity() {
         handler.removeCallbacks(wakeCheck)
         seek?.removeCallbacks(smoothSeek)
         notifs?.detach()
+        shimmer?.stop()
+        handler.removeCallbacks(giveUpWaiting)
         handler.removeCallbacks(hideVolume)
         volumePopup?.visibility = View.GONE
         swipeAnim?.cancel()
@@ -233,6 +245,214 @@ class PlayerActivity : Activity() {
             insets
         }
         root.requestApplyInsets()
+    }
+
+    // ---------------------------------------------------------------- Glow: art
+
+    private fun setIfChanged(tv: TextView, text: CharSequence) {
+        if (tv.text.toString() != text.toString()) tv.text = text
+    }
+
+    /** Default art in the album colours: a soft gradient with a music note. */
+    private fun themedPlaceholder(): android.graphics.drawable.Drawable {
+        val d = resources.displayMetrics.density
+        val size = (300 * d).toInt()
+        val bg = GradientDrawable(
+            GradientDrawable.Orientation.TL_BR,
+            intArrayOf(blendOpaque(colors.mid, colors.accent, 0.30f), blendOpaque(colors.bottom, colors.mid, 0.5f)),
+        ).apply { setSize(size, size) }
+        val note = getDrawable(R.drawable.ic_music_note)!!.mutate().apply { setTint(alpha(colors.onSurface, 0.45f)) }
+        return android.graphics.drawable.LayerDrawable(arrayOf(bg, note)).apply {
+            val n = (96 * d).toInt()
+            setLayerSize(1, n, n)
+            setLayerGravity(1, Gravity.CENTER)
+        }
+    }
+
+    /** Centre square of the art, so cross-fading layers never stretch it. */
+    private fun squareCrop(b: Bitmap): Bitmap {
+        if (b.width == b.height) return b
+        val side = minOf(b.width, b.height)
+        return Bitmap.createBitmap(b, (b.width - side) / 2, (b.height - side) / 2, side, side)
+    }
+
+    /** Glow: new art (or the default) cross-fades in smoothly instead of popping. */
+    private fun showGlowArt(bmp: Bitmap?) {
+        if (skipPending) artChangedSinceSkip = true
+        if (awaitingArt) {
+            awaitingArt = false
+            handler.removeCallbacks(giveUpWaiting)
+        }
+        val next = if (bmp != null) {
+            android.graphics.drawable.BitmapDrawable(resources, squareCrop(bmp))
+        } else {
+            themedPlaceholder()
+        }
+        val cur = art.drawable
+        if (cur == null || !artFadeAllowed) {
+            art.setImageDrawable(next)
+            artFadeAllowed = true
+            return
+        }
+        val fade = android.graphics.drawable.TransitionDrawable(arrayOf(cur, next)).apply { isCrossFadeEnabled = true }
+        art.setImageDrawable(fade)
+        fade.startTransition(ART_FADE_MS)
+    }
+
+    private var artFadeAllowed = false
+
+    /** The skip went out but no new art came: put the old art back. */
+    private fun stopAwaitingArt() {
+        if (!awaitingArt) return
+        awaitingArt = false
+        artApplied = false
+        render()
+    }
+
+    private fun applyArtBlur(radius: Float) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+        val r = maxOf(radius, notifs?.blurPx ?: 0f)
+        art.setRenderEffect(if (r < 0.5f) null else RenderEffect.createBlurEffect(r, r, Shader.TileMode.CLAMP))
+    }
+
+    /** Swipe the art: left = next, right = previous. Slides straight; blurs past the skip point. */
+    private inner class ArtSwipe : View.OnTouchListener {
+        private val slop = ViewConfiguration.get(this@PlayerActivity).scaledTouchSlop
+        private var downX = 0f
+        private var downY = 0f
+        private var dragging = false
+        private var tracker: VelocityTracker? = null
+        private val maxBlur get() = 18f * resources.displayMetrics.density
+
+        private fun blurFor(dx: Float): Float {
+            val th = art.width * SKIP_FRACTION
+            val over = ((abs(dx) - th) / (art.width * 0.5f)).coerceIn(0f, 1f)
+            return over * maxBlur
+        }
+
+        override fun onTouch(v: View, e: MotionEvent): Boolean {
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    if (artAnim?.isRunning == true) return false
+                    downX = e.rawX
+                    downY = e.rawY
+                    dragging = false
+                    tracker = VelocityTracker.obtain().also { it.addMovement(e) }
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    tracker?.addMovement(e)
+                    val dx = e.rawX - downX
+                    if (!dragging && !swiping && abs(dx) > slop && abs(dx) > abs(e.rawY - downY) * 1.2f) {
+                        dragging = true
+                        artSwiping = true
+                        v.parent?.requestDisallowInterceptTouchEvent(true)
+                    }
+                    if (dragging) {
+                        art.translationX = dx
+                        applyArtBlur(blurFor(dx))
+                    }
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    val t = tracker
+                    tracker = null
+                    t?.addMovement(e)
+                    t?.computeCurrentVelocity(1000)
+                    val vx = t?.xVelocity ?: 0f
+                    t?.recycle()
+                    if (dragging) {
+                        dragging = false
+                        val dx = art.translationX
+                        val th = art.width * SKIP_FRACTION
+                        val fling = abs(vx) > 1000 * resources.displayMetrics.density && vx * dx > 0 && abs(dx) > th * 0.5f
+                        if (e.actionMasked == MotionEvent.ACTION_UP && (abs(dx) > th || fling) && MediaHub.current != null) {
+                            slideOut(if (dx < 0) -1 else 1)
+                        } else {
+                            springBack()
+                        }
+                    }
+                }
+            }
+            return true
+        }
+
+        private fun springBack() {
+            val from = art.translationX
+            val fromBlur = blurFor(from)
+            artAnim = ValueAnimator.ofFloat(1f, 0f).apply {
+                duration = 200
+                interpolator = android.view.animation.DecelerateInterpolator()
+                addUpdateListener {
+                    val f = it.animatedValue as Float
+                    art.translationX = from * f
+                    applyArtBlur(fromBlur * f)
+                }
+                addListener(object : android.animation.AnimatorListenerAdapter() {
+                    override fun onAnimationEnd(animation: android.animation.Animator) {
+                        artSwiping = false
+                        notifs?.reapplyBlur()
+                    }
+                })
+                start()
+            }
+        }
+
+        /** dir -1 = slid left (next song), +1 = slid right (previous song). */
+        private fun slideOut(dir: Int) {
+            val from = art.translationX
+            val fromBlur = blurFor(from)
+            val far = root.width.toFloat() * dir
+            artAnim = ValueAnimator.ofFloat(0f, 1f).apply {
+                duration = 170
+                interpolator = android.view.animation.AccelerateInterpolator()
+                addUpdateListener {
+                    val f = it.animatedValue as Float
+                    art.translationX = from + (far - from) * f
+                    applyArtBlur(fromBlur + (maxBlur - fromBlur) * f)
+                }
+                addListener(object : android.animation.AnimatorListenerAdapter() {
+                    override fun onAnimationEnd(animation: android.animation.Animator) {
+                        skipPending = true
+                        artChangedSinceSkip = false
+                        val tc = MediaHub.current?.transportControls
+                        if (dir < 0) tc?.skipToNext() else tc?.skipToPrevious()
+                        slideIn(dir)
+                    }
+                })
+                start()
+            }
+        }
+
+        /** The new art comes in from the opposite side, blurred, sharpening as it settles. */
+        private fun slideIn(dir: Int) {
+            if (!artChangedSinceSkip) {
+                // Art not here yet: show the default until it arrives (then it cross-fades in).
+                art.setImageDrawable(themedPlaceholder())
+                awaitingArt = true
+                handler.removeCallbacks(giveUpWaiting)
+                handler.postDelayed(giveUpWaiting, AWAIT_ART_MS)
+            }
+            skipPending = false
+            val start = -dir * root.width * 0.55f
+            art.translationX = start
+            artAnim = ValueAnimator.ofFloat(1f, 0f).apply {
+                duration = 260
+                interpolator = android.view.animation.DecelerateInterpolator(1.6f)
+                addUpdateListener {
+                    val f = it.animatedValue as Float
+                    art.translationX = start * f
+                    applyArtBlur(maxBlur * 0.7f * f)
+                }
+                addListener(object : android.animation.AnimatorListenerAdapter() {
+                    override fun onAnimationEnd(animation: android.animation.Animator) {
+                        art.translationX = 0f
+                        artSwiping = false
+                        applyArtBlur(0f)
+                        notifs?.reapplyBlur()
+                    }
+                })
+                start()
+            }
+        }
     }
 
     // ---------------------------------------------------------------- Volume
@@ -368,7 +588,7 @@ class PlayerActivity : Activity() {
                 swipeTracker?.addMovement(ev)
                 val dy = swipeDownY - ev.rawY
                 val dx = abs(ev.rawX - swipeDownX)
-                if (swipeCandidate && !swiping &&
+                if (swipeCandidate && !swiping && !artSwiping &&
                     dy > ViewConfiguration.get(this).scaledTouchSlop * 1.5f && dy > dx * 1.3f
                 ) {
                     swiping = true
@@ -468,6 +688,7 @@ class PlayerActivity : Activity() {
         dragging = false
         artApplied = false
         lastArt = null
+        artFadeAllowed = false
 
         root = findViewById(R.id.root)
         art = findViewById(R.id.art)
@@ -541,6 +762,16 @@ class PlayerActivity : Activity() {
         addGrabBar()
         swiping = false
         swipeProgress = 0f
+        shimmer?.stop()
+        shimmer = null
+        artSwiping = false
+        skipPending = false
+        awaitingArt = false
+        if (style == PlayerPrefs.STYLE_GLOW) {
+            shimmer = TitleShimmer(title).also { it.paused = { artSwiping } }
+            art.setOnTouchListener(ArtSwipe())
+            artist.isSelected = true // runs the marquee for long names
+        }
         notifs?.detach()
         notifs = findViewById<ViewGroup>(R.id.notif_overlay)?.let { ov ->
             NotifStack(this, ov, art) { item -> openNotification(item) }
@@ -565,19 +796,19 @@ class PlayerActivity : Activity() {
 
         val t = meta?.getString(MediaMetadata.METADATA_KEY_TITLE)
             ?: meta?.getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE)
-        title.text = when {
+        setIfChanged(title, when {
             c == null -> getString(R.string.nothing_playing)
             t.isNullOrBlank() -> getString(R.string.unknown_title)
             else -> t
-        }
-        artist.text = if (c == null) {
+        })
+        setIfChanged(artist, if (c == null) {
             getString(R.string.nothing_playing_hint)
         } else {
             meta?.getString(MediaMetadata.METADATA_KEY_ARTIST)
                 ?: meta?.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST)
                 ?: meta?.getString(MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE)
                 ?: ""
-        }
+        })
         source.text = c?.let { appLabel(it) } ?: ""
 
         val bmp = meta?.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
@@ -586,7 +817,13 @@ class PlayerActivity : Activity() {
         if (!artApplied || bmp !== lastArt) {
             artApplied = true
             lastArt = bmp
-            if (bmp != null) art.setImageBitmap(bmp) else art.setImageResource(R.drawable.art_placeholder)
+            if (style == PlayerPrefs.STYLE_GLOW) {
+                showGlowArt(bmp)
+            } else if (bmp != null) {
+                art.setImageBitmap(bmp)
+            } else {
+                art.setImageResource(R.drawable.art_placeholder)
+            }
             backdrop?.let { b ->
                 if (bmp != null) b.setImageBitmap(softBackdrop(bmp)) else b.setImageDrawable(null)
             }
@@ -724,7 +961,8 @@ class PlayerActivity : Activity() {
         close.imageTintList = light
         play.imageTintList = ColorStateList.valueOf(p.mid)
 
-        title.setTextColor(p.onSurface)
+        // Glow: a touch under full white so the title shine can show.
+        title.setTextColor(if (glow) alpha(p.onSurface, 0.88f) else p.onSurface)
         val clockColor = alpha(p.onSurface, 0.92f)
         findViewById<TextView>(R.id.clock_hours)?.setTextColor(clockColor)
         findViewById<TextView>(R.id.clock_minutes)?.setTextColor(clockColor)
@@ -847,6 +1085,9 @@ class PlayerActivity : Activity() {
 
     companion object {
         private const val VOLUME_HIDE_MS = 3000L
+        private const val SKIP_FRACTION = 0.25f
+        private const val ART_FADE_MS = 300
+        private const val AWAIT_ART_MS = 4000L
         private const val SWIPE_FRACTION = 0.33f
         private const val TICK_MS = 500L
         private const val SEEK_HOLD_MS = 1500L

@@ -178,6 +178,11 @@ class NotifStack(
         }
     }
 
+    /** Current blur radius on the art, in px (so the art swipe can combine with it). */
+    val blurPx: Float get() = blur * 22f * density
+
+    fun reapplyBlur() = applyBlur(blur)
+
     private fun applyBlur(f: Float) {
         blur = f
         art.alpha = 1f - 0.22f * f
