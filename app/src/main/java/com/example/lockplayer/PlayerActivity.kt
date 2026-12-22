@@ -771,6 +771,10 @@ class PlayerActivity : Activity() {
             shimmer = TitleShimmer(title).also { it.paused = { artSwiping } }
             art.setOnTouchListener(ArtSwipe())
             artist.isSelected = true // runs the marquee for long names
+            // Reserve room for a two-line title + artist, so one- and two-line titles
+            // leave the same space for the art (which then keeps one size).
+            findViewById<View>(R.id.title_block)?.minimumHeight =
+                title.lineHeight * 2 + artist.lineHeight + (2 * resources.displayMetrics.density).toInt()
         }
         notifs?.detach()
         notifs = findViewById<ViewGroup>(R.id.notif_overlay)?.let { ov ->
