@@ -5,8 +5,11 @@ import android.content.ComponentName
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
-import android.widget.Button
+import android.service.notification.NotificationListenerService
+import android.view.View
 import android.widget.TextView
 
 /** Setup screen: permission status and shortcuts to the right settings pages. */
@@ -14,23 +17,26 @@ class MainActivity : Activity() {
 
     private lateinit var notifStatus: TextView
     private lateinit var overlayStatus: TextView
+    private lateinit var serviceStatus: TextView
+    private val handler = Handler(Looper.getMainLooper())
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
         notifStatus = findViewById(R.id.notif_status)
         overlayStatus = findViewById(R.id.overlay_status)
+        serviceStatus = findViewById(R.id.service_status)
 
-        findViewById<Button>(R.id.notif_button).setOnClickListener {
+        findViewById<View>(R.id.notif_button).setOnClickListener {
             open(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
         }
-        findViewById<Button>(R.id.overlay_button).setOnClickListener {
+        findViewById<View>(R.id.overlay_button).setOnClickListener {
             open(
                 Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")),
                 Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION),
             )
         }
-        findViewById<Button>(R.id.miui_perms_button).setOnClickListener {
+        findViewById<View>(R.id.miui_perms_button).setOnClickListener {
             // MIUI's "Other permissions" page (lock screen, background pop-ups); falls back to app info.
             open(
                 Intent("miui.intent.action.APP_PERM_EDITOR")
@@ -43,8 +49,8 @@ class MainActivity : Activity() {
                 appInfoIntent(),
             )
         }
-        findViewById<Button>(R.id.app_info_button).setOnClickListener { open(appInfoIntent()) }
-        findViewById<Button>(R.id.open_player_button).setOnClickListener {
+        findViewById<View>(R.id.app_info_button).setOnClickListener { open(appInfoIntent()) }
+        findViewById<View>(R.id.open_player_button).setOnClickListener {
             MediaHub.suppressedUntilScreenOn = false
             startActivity(Intent(this, PlayerActivity::class.java))
         }
@@ -52,13 +58,32 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        setStatus(notifStatus, hasNotificationAccess())
-        setStatus(overlayStatus, Settings.canDrawOverlays(this))
+        val access = hasNotificationAccess()
+        // MIUI sometimes leaves the listener unbound even though access is on: ask for a rebind.
+        if (access && !MediaHub.listenerConnected) {
+            NotificationListenerService.requestRebind(
+                ComponentName(this, MediaListenerService::class.java)
+            )
+        }
+        refreshStatus()
+        handler.postDelayed({ refreshStatus() }, 1500)
     }
 
-    private fun setStatus(view: TextView, granted: Boolean) {
-        view.setText(if (granted) R.string.granted else R.string.not_granted)
-        view.setTextColor(getColor(if (granted) R.color.ok else R.color.bad))
+    override fun onPause() {
+        handler.removeCallbacksAndMessages(null)
+        super.onPause()
+    }
+
+    private fun refreshStatus() {
+        setStatus(notifStatus, hasNotificationAccess(), R.string.granted, R.string.not_granted)
+        setStatus(overlayStatus, Settings.canDrawOverlays(this), R.string.granted, R.string.not_granted)
+        setStatus(serviceStatus, MediaHub.listenerConnected, R.string.connected, R.string.not_connected)
+    }
+
+    private fun setStatus(view: TextView, ok: Boolean, okText: Int, badText: Int) {
+        view.setText(if (ok) okText else badText)
+        view.setTextColor(getColor(if (ok) R.color.ok else R.color.bad))
+        view.setBackgroundResource(if (ok) R.drawable.bg_pill_ok else R.drawable.bg_pill_bad)
     }
 
     private fun hasNotificationAccess(): Boolean {

@@ -19,6 +19,9 @@ object MediaHub {
     /** True while the player is started (visible or about to be). */
     var playerShowing = false
 
+    /** True while the system has our notification listener connected. */
+    var listenerConnected = false
+
     private val listeners = LinkedHashSet<() -> Unit>()
 
     fun setCurrent(controller: MediaController?) {

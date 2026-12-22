@@ -2,6 +2,8 @@ package com.example.lockplayer
 
 import android.app.Activity
 import android.graphics.Bitmap
+import android.graphics.RenderEffect
+import android.graphics.Shader
 import android.media.MediaMetadata
 import android.media.session.MediaController
 import android.media.session.PlaybackState
@@ -21,6 +23,7 @@ import android.widget.TextView
 class PlayerActivity : Activity() {
 
     private lateinit var art: ImageView
+    private lateinit var backdrop: ImageView
     private lateinit var title: TextView
     private lateinit var artist: TextView
     private lateinit var source: TextView
@@ -57,6 +60,10 @@ class PlayerActivity : Activity() {
         setContentView(R.layout.activity_player)
 
         art = findViewById(R.id.art)
+        backdrop = findViewById(R.id.backdrop)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            backdrop.setRenderEffect(RenderEffect.createBlurEffect(80f, 80f, Shader.TileMode.CLAMP))
+        }
         title = findViewById(R.id.title)
         artist = findViewById(R.id.artist)
         source = findViewById(R.id.source)
@@ -131,10 +138,14 @@ class PlayerActivity : Activity() {
             t.isNullOrBlank() -> getString(R.string.unknown_title)
             else -> t
         }
-        artist.text = meta?.getString(MediaMetadata.METADATA_KEY_ARTIST)
-            ?: meta?.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST)
-            ?: meta?.getString(MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE)
-            ?: ""
+        artist.text = if (c == null) {
+            getString(R.string.nothing_playing_hint)
+        } else {
+            meta?.getString(MediaMetadata.METADATA_KEY_ARTIST)
+                ?: meta?.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST)
+                ?: meta?.getString(MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE)
+                ?: ""
+        }
         source.text = c?.let { appLabel(it) } ?: ""
 
         val bmp = meta?.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
@@ -142,7 +153,13 @@ class PlayerActivity : Activity() {
             ?: meta?.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)
         if (bmp !== lastArt || bmp == null) {
             lastArt = bmp
-            if (bmp != null) art.setImageBitmap(bmp) else art.setImageResource(R.drawable.art_placeholder)
+            if (bmp != null) {
+                art.setImageBitmap(bmp)
+                backdrop.setImageBitmap(softBackdrop(bmp))
+            } else {
+                art.setImageResource(R.drawable.art_placeholder)
+                backdrop.setImageDrawable(null)
+            }
         }
 
         val playing = MediaHub.isPlaying(c)
@@ -193,6 +210,13 @@ class PlayerActivity : Activity() {
         }
         if (durationMs > 0) pos = pos.coerceAtMost(durationMs)
         return pos.coerceAtLeast(0)
+    }
+
+    /** A tiny copy of the art: cheap to draw, and already soft when scaled up. */
+    private fun softBackdrop(src: Bitmap): Bitmap {
+        val w = 48
+        val h = (w * src.height / src.width.coerceAtLeast(1)).coerceAtLeast(1)
+        return Bitmap.createScaledBitmap(src, w, h, true)
     }
 
     private fun appLabel(c: MediaController): String = try {

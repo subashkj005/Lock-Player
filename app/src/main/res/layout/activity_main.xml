@@ -8,155 +8,108 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:padding="24dp">
+        android:paddingStart="18dp"
+        android:paddingTop="36dp"
+        android:paddingEnd="18dp"
+        android:paddingBottom="28dp">
 
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="@string/setup_title"
+            android:fontFamily="@font/manrope_extrabold"
+            android:letterSpacing="-0.015"
+            android:paddingStart="6dp"
+            android:paddingEnd="6dp"
+            android:text="@string/app_name"
             android:textColor="@color/text"
-            android:textSize="26sp"
-            android:textStyle="bold" />
+            android:textSize="28sp" />
 
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
+            android:layout_marginTop="6dp"
+            android:layout_marginBottom="18dp"
+            android:lineSpacingMultiplier="1.15"
+            android:paddingStart="6dp"
+            android:paddingEnd="6dp"
             android:text="@string/setup_intro"
             android:textColor="@color/text_dim"
-            android:textSize="15sp" />
+            android:textSize="14sp" />
 
         <!-- Notification access -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="24dp"
-            android:background="@color/surface"
-            android:orientation="vertical"
-            android:padding="16dp">
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/notif_access"
-                android:textColor="@color/text"
-                android:textSize="18sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/notif_status"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:textSize="15sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:text="@string/notif_access_desc"
-                android:textColor="@color/text_dim"
-                android:textSize="14sp" />
-
-            <Button
-                android:id="@+id/notif_button"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:minHeight="48dp"
-                android:text="@string/open_settings" />
+        <LinearLayout style="@style/Setup.Card">
+            <LinearLayout style="@style/Setup.Row">
+                <ImageView style="@style/Setup.IconTile" android:src="@drawable/ic_bell" />
+                <TextView style="@style/Setup.CardTitle" android:text="@string/notif_access" />
+                <TextView android:id="@+id/notif_status" style="@style/Setup.Pill" />
+            </LinearLayout>
+            <TextView style="@style/Setup.Desc" android:text="@string/notif_access_desc" />
+            <TextView android:id="@+id/notif_button" style="@style/Setup.Button" android:text="@string/open_settings" />
         </LinearLayout>
 
         <!-- Overlay -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:background="@color/surface"
-            android:orientation="vertical"
-            android:padding="16dp">
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/overlay"
-                android:textColor="@color/text"
-                android:textSize="18sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/overlay_status"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:textSize="15sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:text="@string/overlay_desc"
-                android:textColor="@color/text_dim"
-                android:textSize="14sp" />
-
-            <Button
-                android:id="@+id/overlay_button"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:minHeight="48dp"
-                android:text="@string/open_settings" />
+        <LinearLayout style="@style/Setup.Card">
+            <LinearLayout style="@style/Setup.Row">
+                <ImageView style="@style/Setup.IconTile" android:src="@drawable/ic_screen" />
+                <TextView style="@style/Setup.CardTitle" android:text="@string/overlay" />
+                <TextView android:id="@+id/overlay_status" style="@style/Setup.Pill" />
+            </LinearLayout>
+            <TextView style="@style/Setup.Desc" android:text="@string/overlay_desc" />
+            <TextView android:id="@+id/overlay_button" style="@style/Setup.Button" android:text="@string/open_settings" />
         </LinearLayout>
 
-        <!-- MIUI note -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:background="@color/surface"
-            android:orientation="vertical"
-            android:padding="16dp">
+        <!-- Background service -->
+        <LinearLayout style="@style/Setup.Card">
+            <LinearLayout style="@style/Setup.Row">
+                <ImageView style="@style/Setup.IconTile" android:src="@drawable/ic_shield" />
+                <TextView style="@style/Setup.CardTitle" android:text="@string/service" />
+                <TextView android:id="@+id/service_status" style="@style/Setup.Pill" />
+            </LinearLayout>
+            <TextView style="@style/Setup.Desc" android:text="@string/service_desc" />
+        </LinearLayout>
 
+        <!-- MIUI -->
+        <LinearLayout style="@style/Setup.Card">
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:layout_marginBottom="2dp"
+                android:fontFamily="@font/manrope_bold"
                 android:text="@string/miui_title"
                 android:textColor="@color/text"
-                android:textSize="18sp"
-                android:textStyle="bold" />
-
-            <TextView
+                android:textSize="16sp" />
+            <TextView style="@style/Setup.Bullet" android:text="@string/miui_autostart" />
+            <TextView style="@style/Setup.Bullet" android:text="@string/miui_lock" />
+            <TextView style="@style/Setup.Bullet" android:text="@string/miui_popups" />
+            <TextView style="@style/Setup.Bullet" android:text="@string/miui_battery" />
+            <TextView style="@style/Setup.Bullet" android:text="@string/miui_recents" />
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:text="@string/miui_note"
-                android:textColor="@color/text_dim"
-                android:textSize="14sp" />
-
-            <Button
-                android:id="@+id/miui_perms_button"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:minHeight="48dp"
-                android:text="@string/open_app_perms" />
-
-            <Button
-                android:id="@+id/app_info_button"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:minHeight="48dp"
-                android:text="@string/open_battery" />
+                android:layout_marginTop="2dp"
+                android:orientation="horizontal">
+                <TextView android:id="@+id/miui_perms_button" style="@style/Setup.Button" android:text="@string/open_app_perms" />
+                <TextView
+                    android:id="@+id/app_info_button"
+                    style="@style/Setup.Button"
+                    android:layout_marginStart="8dp"
+                    android:text="@string/open_battery" />
+            </LinearLayout>
         </LinearLayout>
 
-        <Button
+        <TextView
             android:id="@+id/open_player_button"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="24dp"
-            android:minHeight="56dp"
-            android:text="@string/open_player" />
+            android:layout_marginTop="6dp"
+            android:background="@drawable/bg_button_primary"
+            android:clickable="true"
+            android:focusable="true"
+            android:fontFamily="@font/manrope_extrabold"
+            android:gravity="center"
+            android:minHeight="54dp"
+            android:text="@string/open_player"
+            android:textColor="@color/bg"
+            android:textSize="15sp" />
     </LinearLayout>
 </ScrollView>

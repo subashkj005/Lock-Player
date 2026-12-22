@@ -58,6 +58,7 @@ class MediaListenerService : NotificationListenerService() {
         super.onListenerConnected()
         if (connected) return
         connected = true
+        MediaHub.listenerConnected = true
         val msm = getSystemService(MediaSessionManager::class.java)
         sessionManager = msm
         try {
@@ -93,6 +94,7 @@ class MediaListenerService : NotificationListenerService() {
         }
         if (!connected) return
         connected = false
+        MediaHub.listenerConnected = false
         try {
             sessionManager?.removeOnActiveSessionsChangedListener(sessionsListener)
         } catch (e: Exception) {
