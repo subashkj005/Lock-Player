@@ -116,6 +116,15 @@ class PlayerActivity : Activity() {
                     WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
             }
         }
+        // Let our views extend under the notch too (otherwise the decor insets them and the
+        // window background shows as a black strip); applyCutoutPadding() adds the offset back.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            window.setDecorFitsSystemWindows(false)
+        } else {
+            @Suppress("DEPRECATION")
+            window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
+                View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+        }
         style = PlayerPrefs.style(this)
         buildUi()
     }
@@ -467,7 +476,11 @@ class PlayerActivity : Activity() {
         play.imageTintList = ColorStateList.valueOf(p.mid)
 
         title.setTextColor(p.onSurface)
-        findViewById<TextView>(R.id.clock)?.setTextColor(alpha(p.onSurface, 0.92f))
+        val clockColor = alpha(p.onSurface, 0.92f)
+        findViewById<TextView>(R.id.clock_hours)?.setTextColor(clockColor)
+        findViewById<TextView>(R.id.clock_minutes)?.setTextColor(clockColor)
+        findViewById<ColonView>(R.id.clock_colon)?.color = clockColor
+        findViewById<TextView>(R.id.clock_ampm)?.setTextColor(alpha(p.onSurface, 0.80f))
         findViewById<TextView>(R.id.date)?.setTextColor(alpha(p.onSurface, 0.78f))
         source.setTextColor(p.onSurface)
         val dim = alpha(p.onSurface, 0.70f)

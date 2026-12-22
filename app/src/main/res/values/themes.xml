@@ -149,4 +149,17 @@
         <item name="android:textColor">@color/text_dim</item>
         <item name="android:textSize">11sp</item>
     </style>
+
+    <style name="GlowClockDigits">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:fontFamily">@font/manrope_semibold</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:letterSpacing">-0.02</item>
+        <item name="android:shadowColor">#40000000</item>
+        <item name="android:shadowDy">4</item>
+        <item name="android:shadowRadius">18</item>
+        <item name="android:textColor">#E6FFFFFF</item>
+        <item name="android:textSize">80sp</item>
+    </style>
 </resources>
