@@ -29,7 +29,20 @@ jobs:
         with:
           gradle-version: "8.2"
 
+      - name: Restore signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.LOCKPLAYER_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/lockplayer.p12"
+            echo "LOCKPLAYER_KEYSTORE=$RUNNER_TEMP/lockplayer.p12" >> "$GITHUB_ENV"
+          else
+            echo "No signing secret; using the default debug key."
+          fi
+
       - name: Build debug APK
+        env:
+          LOCKPLAYER_KEYSTORE_PASSWORD: ${{ secrets.LOCKPLAYER_KEYSTORE_PASSWORD }}
         run: gradle assembleDebug --no-daemon --stacktrace
 
       - name: Upload APK

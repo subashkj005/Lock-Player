@@ -12,3 +12,7 @@ captures/
 *.aab
 *.keystore
 *.jks
+
+# Signing key (kept out of git; stored as a GitHub secret)
+signing/
+*.p12
