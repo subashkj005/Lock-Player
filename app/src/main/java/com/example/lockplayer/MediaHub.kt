@@ -19,6 +19,9 @@ object MediaHub {
     /** True while the player is started (visible or about to be). */
     var playerShowing = false
 
+    /** elapsedRealtime when music last stopped playing; 0 if never. */
+    var lastPausedAt = 0L
+
     /** True while the system has our notification listener connected. */
     var listenerConnected = false
 

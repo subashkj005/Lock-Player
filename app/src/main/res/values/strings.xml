@@ -30,9 +30,9 @@
     <string name="next">Next</string>
     <string name="album_art">Album art</string>
     <string name="player_style">Player style</string>
-    <string name="player_style_desc">Applies right away. Saved on this phone.</string>
     <string name="style_classic">Classic</string>
     <string name="style_classic_desc">Blurred art, white controls</string>
     <string name="style_pulse">Pulse</string>
-    <string name="style_pulse_desc">Album colours, wave timeline</string>
+    <string name="style_pulse_desc">Album colours, glowing band</string>
+    <string name="wake_app">%1$s is asleep. Tap to wake it</string>
 </resources>

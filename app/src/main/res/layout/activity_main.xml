@@ -36,6 +36,36 @@
             android:textColor="@color/text_dim"
             android:textSize="14sp" />
 
+        <!-- Player style -->
+        <LinearLayout style="@style/Setup.Card">
+            <LinearLayout style="@style/Setup.Row">
+                <ImageView style="@style/Setup.IconTile" android:src="@drawable/ic_palette" android:tint="#FF7FB2FF" />
+                <TextView style="@style/Setup.CardTitle" android:text="@string/player_style" />
+            </LinearLayout>
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:orientation="horizontal">
+                <LinearLayout android:id="@+id/opt_classic" style="@style/Setup.Option" android:layout_marginEnd="5dp">
+                    <ImageView style="@style/Setup.OptionPreview" android:src="@drawable/preview_classic" />
+                    <LinearLayout style="@style/Setup.OptionRow">
+                        <TextView style="@style/Setup.OptionName" android:text="@string/style_classic" />
+                        <ImageView android:id="@+id/radio_classic" style="@style/Setup.Radio" />
+                    </LinearLayout>
+                    <TextView style="@style/Setup.OptionDesc" android:text="@string/style_classic_desc" />
+                </LinearLayout>
+                <LinearLayout android:id="@+id/opt_pulse" style="@style/Setup.Option" android:layout_marginStart="5dp">
+                    <ImageView style="@style/Setup.OptionPreview" android:src="@drawable/preview_pulse" />
+                    <LinearLayout style="@style/Setup.OptionRow">
+                        <TextView style="@style/Setup.OptionName" android:text="@string/style_pulse" />
+                        <ImageView android:id="@+id/radio_pulse" style="@style/Setup.Radio" />
+                    </LinearLayout>
+                    <TextView style="@style/Setup.OptionDesc" android:text="@string/style_pulse_desc" />
+                </LinearLayout>
+            </LinearLayout>
+        </LinearLayout>
+
         <!-- Notification access -->
         <LinearLayout style="@style/Setup.Card">
             <LinearLayout style="@style/Setup.Row">

@@ -3,6 +3,7 @@ package com.example.lockplayer
 import android.animation.ArgbEvaluator
 import android.animation.ValueAnimator
 import android.app.Activity
+import android.app.KeyguardManager
 import android.content.res.ColorStateList
 import android.graphics.Bitmap
 import android.graphics.RenderEffect
@@ -17,11 +18,8 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
-import android.view.LayoutInflater
 import android.view.View
-import android.view.ViewGroup
 import android.view.WindowManager
-import android.widget.FrameLayout
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.SeekBar
@@ -30,7 +28,7 @@ import android.widget.TextView
 /**
  * Full-screen remote shown over the lock screen. Controls other apps' sessions only.
  * Two styles share this activity: Classic (blurred art, white controls) and
- * Pulse (album colours, wave timeline). The palette button switches between them.
+ * Pulse (album colours, glowing band timeline). The style is chosen on the setup screen.
  */
 class PlayerActivity : Activity() {
 
@@ -46,7 +44,7 @@ class PlayerActivity : Activity() {
     private lateinit var play: ImageButton
     private lateinit var prev: ImageButton
     private lateinit var next: ImageButton
-    private lateinit var palette: ImageButton
+    private lateinit var wakeBanner: TextView
     private lateinit var close: ImageButton
 
     // Classic only
@@ -58,7 +56,8 @@ class PlayerActivity : Activity() {
     private var panel: View? = null
     private var chip: View? = null
 
-    private var sheet: View? = null
+    /** Set when play was tapped; if playback hasn't started by then, the app is asleep. */
+    private val wakeCheck = Runnable { checkStillAsleep() }
 
     private val handler = Handler(Looper.getMainLooper())
     private var dragging = false
@@ -95,6 +94,13 @@ class PlayerActivity : Activity() {
 
     override fun onStart() {
         super.onStart()
+        val chosen = PlayerPrefs.style(this)
+        if (chosen != style) {
+            style = chosen
+            colorAnim?.cancel()
+            if (chosen == PlayerPrefs.STYLE_CLASSIC) window.navigationBarColor = getColor(R.color.bg)
+            buildUi()
+        }
         MediaHub.playerShowing = true
         MediaHub.addListener(hubListener)
         render()
@@ -103,6 +109,8 @@ class PlayerActivity : Activity() {
 
     override fun onStop() {
         handler.removeCallbacks(ticker)
+        handler.removeCallbacks(wakeCheck)
+        wakeBanner.visibility = View.GONE
         MediaHub.removeListener(hubListener)
         MediaHub.playerShowing = false
         super.onStop()
@@ -113,9 +121,9 @@ class PlayerActivity : Activity() {
         super.onDestroy()
     }
 
-    @Deprecated("Back closes the style sheet, or the player like the close button does.")
+    @Deprecated("Back closes the player the same way the close button does.")
     override fun onBackPressed() {
-        if (sheet != null) hideSheet() else closeByUser()
+        closeByUser()
     }
 
     private fun closeByUser() {
@@ -128,7 +136,6 @@ class PlayerActivity : Activity() {
     private fun buildUi() {
         val pulseStyle = style == PlayerPrefs.STYLE_PULSE
         setContentView(if (pulseStyle) R.layout.activity_player_pulse else R.layout.activity_player)
-        sheet = null
         dragging = false
         artApplied = false
         lastArt = null
@@ -143,7 +150,7 @@ class PlayerActivity : Activity() {
         play = findViewById(R.id.play)
         prev = findViewById(R.id.prev)
         next = findViewById(R.id.next)
-        palette = findViewById(R.id.palette)
+        wakeBanner = findViewById(R.id.wake_banner)
         close = findViewById(R.id.close)
         backdrop = findViewById(R.id.backdrop)
         seek = findViewById(R.id.seek)
@@ -156,12 +163,18 @@ class PlayerActivity : Activity() {
         }
 
         close.setOnClickListener { closeByUser() }
-        palette.setOnClickListener { showSheet() }
+        wakeBanner.setOnClickListener { wakeApp() }
         prev.setOnClickListener { MediaHub.current?.transportControls?.skipToPrevious() }
         next.setOnClickListener { MediaHub.current?.transportControls?.skipToNext() }
         play.setOnClickListener {
             val c = MediaHub.current ?: return@setOnClickListener
-            if (MediaHub.isPlaying(c)) c.transportControls.pause() else c.transportControls.play()
+            if (MediaHub.isPlaying(c)) {
+                c.transportControls.pause()
+            } else {
+                c.transportControls.play()
+                handler.removeCallbacks(wakeCheck)
+                handler.postDelayed(wakeCheck, WAKE_CHECK_MS)
+            }
         }
 
         seek?.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
@@ -243,6 +256,11 @@ class PlayerActivity : Activity() {
         val playing = MediaHub.isPlaying(c)
         play.setImageResource(if (playing) R.drawable.ic_pause else R.drawable.ic_play)
         pulse?.playing = playing
+        pulse?.setTrack(if (c == null) "" else "${c.packageName}|${title.text}|${artist.text}")
+        if (playing || c == null) {
+            handler.removeCallbacks(wakeCheck)
+            wakeBanner.visibility = View.GONE
+        }
 
         durationMs = meta?.getLong(MediaMetadata.METADATA_KEY_DURATION)?.takeIf { it > 0 } ?: 0L
         val canSeek = c != null && durationMs > 0 &&
@@ -338,7 +356,8 @@ class PlayerActivity : Activity() {
         val ripple = ColorStateList.valueOf(alpha(p.onSurface, 0.25f))
         prev.background = RippleDrawable(ripple, oval(alpha(p.accent, 0.14f)), null)
         next.background = RippleDrawable(ripple, oval(alpha(p.accent, 0.14f)), null)
-        palette.background = RippleDrawable(ripple, oval(alpha(p.accent, 0.14f)), null)
+        wakeBanner.background = RippleDrawable(ripple, rounded(alpha(p.accent, 0.18f), 999f * d), null)
+        wakeBanner.setTextColor(p.onSurface)
         close.background = RippleDrawable(ripple, oval(alpha(p.accent, 0.14f)), null)
         play.background = RippleDrawable(
             ColorStateList.valueOf(alpha(p.mid, 0.25f)), rounded(p.accent, 28f * d), null
@@ -347,7 +366,6 @@ class PlayerActivity : Activity() {
         val light = ColorStateList.valueOf(p.onSurface)
         prev.imageTintList = light
         next.imageTintList = light
-        palette.imageTintList = light
         close.imageTintList = light
         play.imageTintList = ColorStateList.valueOf(p.mid)
 
@@ -376,59 +394,43 @@ class PlayerActivity : Activity() {
     private fun alpha(color: Int, a: Float): Int =
         (color and 0x00FFFFFF) or ((a * 255).toInt().coerceIn(0, 255) shl 24)
 
-    // ---------------------------------------------------------------- Style sheet
+    // ---------------------------------------------------------------- Sleeping apps
 
-    private fun showSheet() {
-        if (sheet != null) return
-        val content = findViewById<FrameLayout>(android.R.id.content)
-        val v = LayoutInflater.from(this).inflate(R.layout.style_sheet, content, false)
-        content.addView(v, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-        sheet = v
-
-        val classic = v.findViewById<View>(R.id.opt_classic)
-        val pulseOpt = v.findViewById<View>(R.id.opt_pulse)
-        val isPulse = style == PlayerPrefs.STYLE_PULSE
-        classic.setBackgroundResource(if (isPulse) R.drawable.bg_option else R.drawable.bg_option_selected)
-        pulseOpt.setBackgroundResource(if (isPulse) R.drawable.bg_option_selected else R.drawable.bg_option)
-        v.findViewById<ImageView>(R.id.radio_classic)
-            .setImageResource(if (isPulse) R.drawable.radio_off else R.drawable.radio_on)
-        v.findViewById<ImageView>(R.id.radio_pulse)
-            .setImageResource(if (isPulse) R.drawable.radio_on else R.drawable.radio_off)
-
-        classic.setOnClickListener { chooseStyle(PlayerPrefs.STYLE_CLASSIC) }
-        pulseOpt.setOnClickListener { chooseStyle(PlayerPrefs.STYLE_PULSE) }
-        v.findViewById<View>(R.id.sheet_scrim).setOnClickListener { hideSheet() }
-
-        val card = v.findViewById<View>(R.id.sheet)
-        val scrim = v.findViewById<View>(R.id.sheet_scrim)
-        scrim.alpha = 0f
-        scrim.animate().alpha(1f).setDuration(200).start()
-        card.post {
-            card.translationY = card.height.toFloat()
-            card.animate().translationY(0f).setDuration(240).start()
-        }
+    /**
+     * Some apps (Brave, Chrome) put a paused web page to sleep after a few minutes and ignore
+     * play until they are opened. If play didn't start, offer to open the app.
+     */
+    private fun checkStillAsleep() {
+        val c = MediaHub.current ?: return
+        if (MediaHub.isPlaying(c)) return
+        wakeBanner.text = getString(R.string.wake_app, appLabel(c))
+        wakeBanner.visibility = View.VISIBLE
     }
 
-    private fun hideSheet() {
-        val v = sheet ?: return
-        sheet = null
-        val card = v.findViewById<View>(R.id.sheet)
-        v.findViewById<View>(R.id.sheet_scrim).animate().alpha(0f).setDuration(180).start()
-        card.animate().translationY(card.height.toFloat()).setDuration(200).withEndAction {
-            (v.parent as? ViewGroup)?.removeView(v)
-        }.start()
-    }
-
-    private fun chooseStyle(newStyle: Int) {
-        if (newStyle == style) {
-            hideSheet()
-            return
+    private fun wakeApp() {
+        val c = MediaHub.current ?: return
+        val openApp = {
+            try {
+                val pi = c.sessionActivity
+                if (pi != null) {
+                    pi.send()
+                } else {
+                    packageManager.getLaunchIntentForPackage(c.packageName)?.let { startActivity(it) }
+                }
+            } catch (e: Exception) {
+                packageManager.getLaunchIntentForPackage(c.packageName)?.let { startActivity(it) }
+            }
         }
-        style = newStyle
-        PlayerPrefs.setStyle(this, newStyle)
-        colorAnim?.cancel()
-        if (newStyle == PlayerPrefs.STYLE_CLASSIC) window.navigationBarColor = getColor(R.color.bg)
-        buildUi()
+        val km = getSystemService(KeyguardManager::class.java)
+        if (km.isKeyguardLocked) {
+            km.requestDismissKeyguard(this, object : KeyguardManager.KeyguardDismissCallback() {
+                override fun onDismissSucceeded() {
+                    openApp()
+                }
+            })
+        } else {
+            openApp()
+        }
     }
 
     // ---------------------------------------------------------------- Helpers
@@ -451,6 +453,7 @@ class PlayerActivity : Activity() {
     companion object {
         private const val TICK_MS = 500L
         private const val SEEK_HOLD_MS = 1500L
+        private const val WAKE_CHECK_MS = 1500L
 
         fun formatTime(ms: Long): String {
             val totalSec = ms / 1000

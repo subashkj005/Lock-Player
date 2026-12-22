@@ -10,6 +10,7 @@ import android.os.Looper
 import android.provider.Settings
 import android.service.notification.NotificationListenerService
 import android.view.View
+import android.widget.ImageView
 import android.widget.TextView
 
 /** Setup screen: permission status and shortcuts to the right settings pages. */
@@ -26,6 +27,10 @@ class MainActivity : Activity() {
         notifStatus = findViewById(R.id.notif_status)
         overlayStatus = findViewById(R.id.overlay_status)
         serviceStatus = findViewById(R.id.service_status)
+
+        findViewById<View>(R.id.opt_classic).setOnClickListener { chooseStyle(PlayerPrefs.STYLE_CLASSIC) }
+        findViewById<View>(R.id.opt_pulse).setOnClickListener { chooseStyle(PlayerPrefs.STYLE_PULSE) }
+        showStyle()
 
         findViewById<View>(R.id.notif_button).setOnClickListener {
             open(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
@@ -72,6 +77,23 @@ class MainActivity : Activity() {
     override fun onPause() {
         handler.removeCallbacksAndMessages(null)
         super.onPause()
+    }
+
+    private fun chooseStyle(style: Int) {
+        PlayerPrefs.setStyle(this, style)
+        showStyle()
+    }
+
+    private fun showStyle() {
+        val pulse = PlayerPrefs.style(this) == PlayerPrefs.STYLE_PULSE
+        findViewById<View>(R.id.opt_classic)
+            .setBackgroundResource(if (pulse) R.drawable.bg_option else R.drawable.bg_option_selected)
+        findViewById<View>(R.id.opt_pulse)
+            .setBackgroundResource(if (pulse) R.drawable.bg_option_selected else R.drawable.bg_option)
+        findViewById<ImageView>(R.id.radio_classic)
+            .setImageResource(if (pulse) R.drawable.radio_off else R.drawable.radio_on)
+        findViewById<ImageView>(R.id.radio_pulse)
+            .setImageResource(if (pulse) R.drawable.radio_on else R.drawable.radio_off)
     }
 
     private fun refreshStatus() {

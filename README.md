@@ -18,15 +18,26 @@ media sessions. It never reads, stores, dismisses or changes notifications.
 
 ## Player styles
 
-Tap the palette button at the top of the player to choose a style. The choice is saved
-on the phone.
+Choose a style on the setup screen (open the Lock Player app). The choice is saved on the
+phone.
 
 - **Classic**: blurred album art behind the player, white controls, slim timeline.
 - **Pulse**: colours taken from the album art, controls raised for one-handed reach, and a
-  wave timeline. A pulse runs along the played part while music plays, and the wave goes
-  flat when it pauses.
+  glowing band timeline. Its top swells upward in a shape that is different for each
+  track. While music plays, an energy glow runs from the start to the playing point.
 
 Music in MIUI **Dual Apps** clones can't be seen. Play it in the normal app instead.
+
+## Browsers that fall asleep
+
+Brave and Chrome put a paused web page to sleep after a few minutes. After that they
+ignore play from any remote, including the phone's own lock screen controls, until the
+browser is opened. If play doesn't start, Lock Player shows **"Brave is asleep. Tap to
+wake it"**. Tapping it asks you to unlock and opens the tab, and playback resumes. If the
+browser is under MIUI App Lock, you will unlock twice.
+
+When the screen turns on, the player also appears for music paused in the last 30
+minutes, so you can resume it.
 
 ## Build versions (pinned)
 

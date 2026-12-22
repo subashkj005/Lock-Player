@@ -14,6 +14,7 @@ import android.media.session.PlaybackState
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
+import android.os.SystemClock
 import android.service.notification.NotificationListenerService
 
 /**
@@ -49,7 +50,7 @@ class MediaListenerService : NotificationListenerService() {
             if (intent.action == Intent.ACTION_SCREEN_ON) {
                 MediaHub.suppressedUntilScreenOn = false
                 // Give the keyguard a moment to settle on MIUI.
-                handler.postDelayed({ maybeOpenPlayer() }, 300)
+                handler.postDelayed({ maybeOpenPlayer(allowRecentlyPaused = true) }, 300)
             }
         }
     }
@@ -142,6 +143,7 @@ class MediaListenerService : NotificationListenerService() {
             val t = tracked[token] ?: return
             val playing = state?.state == PlaybackState.STATE_PLAYING
             val started = playing && !t.wasPlaying
+            if (!playing && t.wasPlaying) MediaHub.lastPausedAt = SystemClock.elapsedRealtime()
             t.wasPlaying = playing
             pickCurrent()
             if (started) maybeOpenPlayer()
@@ -166,10 +168,19 @@ class MediaListenerService : NotificationListenerService() {
         MediaHub.setCurrent(playing ?: keep ?: controllers.firstOrNull())
     }
 
-    private fun maybeOpenPlayer() {
+    /**
+     * Opens the player over the lock screen when music is playing. On screen-on it also
+     * opens for music paused within the last [RECENT_PAUSE_MS], so it can be resumed.
+     */
+    private fun maybeOpenPlayer(allowRecentlyPaused: Boolean = false) {
         if (!connected) return
         if (MediaHub.suppressedUntilScreenOn || MediaHub.playerShowing) return
-        if (!MediaHub.isPlaying(MediaHub.current)) return
+        val cur = MediaHub.current ?: return
+        val recentlyPaused = allowRecentlyPaused &&
+            cur.playbackState?.state == PlaybackState.STATE_PAUSED &&
+            MediaHub.lastPausedAt != 0L &&
+            SystemClock.elapsedRealtime() - MediaHub.lastPausedAt < RECENT_PAUSE_MS
+        if (!MediaHub.isPlaying(cur) && !recentlyPaused) return
         val km = getSystemService(KeyguardManager::class.java)
         val pm = getSystemService(PowerManager::class.java)
         if (!km.isKeyguardLocked || !pm.isInteractive) return
@@ -181,5 +192,9 @@ class MediaListenerService : NotificationListenerService() {
         } catch (e: Exception) {
             // Background start blocked (missing overlay / MIUI pop-up permission).
         }
+    }
+
+    companion object {
+        private const val RECENT_PAUSE_MS = 30 * 60 * 1000L
     }
 }
