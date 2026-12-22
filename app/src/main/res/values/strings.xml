@@ -1,0 +1,24 @@
+<resources>
+    <string name="app_name">Lock Player</string>
+    <string name="setup_title">Lock Player setup</string>
+    <string name="setup_intro">Lock Player is a lock screen remote for audio already playing in other apps, including browsers. It does not play or download anything, and it never sends data off the device.</string>
+    <string name="notif_access">Notification access</string>
+    <string name="notif_access_desc">Needed to find and control active media sessions. Notifications are never read, stored or changed.</string>
+    <string name="overlay">Display over other apps</string>
+    <string name="overlay_desc">Lets the player open by itself when the phone is locked.</string>
+    <string name="open_settings">Open settings</string>
+    <string name="granted">Granted</string>
+    <string name="not_granted">Not granted</string>
+    <string name="miui_title">MIUI / HyperOS</string>
+    <string name="miui_note">Also enable these for Lock Player, or MIUI may block or kill it:\n\n• Autostart: on\n• Other permissions → Show on Lock screen: allow\n• Other permissions → Open new windows while running in the background (background pop-ups): allow\n• Battery saver: No restrictions\n\nTip: lock the app in Recents (long-press its card → lock) so it is not cleared.</string>
+    <string name="open_app_perms">Open app permissions</string>
+    <string name="open_battery">Open app info (battery)</string>
+    <string name="open_player">Open player now</string>
+    <string name="nothing_playing">Nothing playing</string>
+    <string name="unknown_title">Unknown title</string>
+    <string name="close">Close</string>
+    <string name="previous">Previous</string>
+    <string name="play_pause">Play or pause</string>
+    <string name="next">Next</string>
+    <string name="album_art">Album art</string>
+</resources>

@@ -1,0 +1,99 @@
+# Lock Player
+
+A personal lock screen remote for audio that is **already playing** in any app,
+including browsers. It shows album art, title, artist, previous / play-pause / next
+and a draggable timeline over the lock screen, without unlocking.
+
+It does not play or download media. It has no internet permission and does not log or
+send any data. It uses a notification listener only so that Android lets it see active
+media sessions. It never reads, stores, dismisses or changes notifications.
+
+## How it behaves
+
+- When playback starts while the phone is locked (and the screen is on), the player opens.
+- When the screen turns on, the phone is locked and audio is playing, the player opens.
+- Tap **✕** (or Back) to close it. It stays closed until the screen next turns on.
+- The timeline is disabled when the playing app does not support seeking or the
+  duration is unknown.
+
+## Build versions (pinned)
+
+| Tool | Version |
+|---|---|
+| JDK | 17 (Temurin) |
+| Gradle | 8.2 |
+| Android Gradle Plugin | 8.1.4 |
+| Kotlin | 1.9.22 |
+| compileSdk / targetSdk | 33 |
+| minSdk | 26 |
+| Build tools | 33.0.2 |
+
+There is no Gradle wrapper jar in the repo. CI installs Gradle 8.2 with
+`gradle/actions/setup-gradle`.
+
+## 1. Push to GitHub
+
+```bash
+cd "Swipe Music"
+git init -b main            # skip if already a repo
+git add .
+git commit -m "Lock Player"
+gh repo create lock-player --private --source . --push
+# or, with an existing empty repo:
+# git remote add origin https://github.com/<you>/lock-player.git
+# git push -u origin main
+```
+
+Every push to `main` runs **Build APK** (`.github/workflows/build.yml`). You can also
+start it by hand: **Actions → Build APK → Run workflow**.
+
+## 2. Download the APK
+
+1. On GitHub, open **Actions → Build APK** and select the latest green run.
+2. Under **Artifacts**, download **lock-player-apk** (a zip).
+3. Unzip it to get `app-debug.apk`.
+
+With the GitHub CLI:
+
+```bash
+gh run download --name lock-player-apk
+```
+
+## 3. Install on the Redmi Note 10 Pro
+
+1. Copy `app-debug.apk` to the phone and open it in the file manager.
+2. Allow **Install unknown apps** for the file manager when asked.
+3. If MIUI shows a security scan warning, choose to install anyway (it is a debug build
+   you built yourself).
+
+Or with USB debugging: `adb install -r app-debug.apk`.
+
+## 4. Permissions and MIUI settings
+
+Open **Lock Player** to see the setup screen.
+
+1. **Notification access** → *Open settings* → turn on Lock Player.
+   (On Android 13, if the switch is greyed out: *Settings → Apps → Lock Player → ⋮ →
+   Allow restricted settings*, then try again.)
+2. **Display over other apps** → *Open settings* → allow.
+3. MIUI / HyperOS, in *Settings → Apps → Manage apps → Lock Player*:
+   - **Autostart**: on
+   - **Other permissions → Show on Lock screen**: allow
+   - **Other permissions → Open new windows while running in the background**: allow
+   - **Battery saver**: No restrictions
+4. Optional: in Recents, long-press Lock Player's card and lock it so MIUI does not clear it.
+
+Both status lines should show **Granted**. Start music in any app, lock the phone and
+turn the screen on: the player should appear. *Open player now* on the setup screen opens
+it straight away for testing.
+
+## Project layout
+
+```
+app/src/main/java/com/example/lockplayer/
+  MainActivity.kt          setup screen
+  PlayerActivity.kt        lock screen player UI
+  MediaListenerService.kt  notification listener: media sessions, screen-on receiver
+  MediaHub.kt              in-process shared state
+.github/workflows/build.yml
+```
