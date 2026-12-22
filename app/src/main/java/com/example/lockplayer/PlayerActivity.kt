@@ -480,7 +480,6 @@ class PlayerActivity : Activity() {
         findViewById<TextView>(R.id.clock_hours)?.setTextColor(clockColor)
         findViewById<TextView>(R.id.clock_minutes)?.setTextColor(clockColor)
         findViewById<ColonView>(R.id.clock_colon)?.color = clockColor
-        findViewById<TextView>(R.id.clock_ampm)?.setTextColor(alpha(p.onSurface, 0.80f))
         findViewById<TextView>(R.id.date)?.setTextColor(alpha(p.onSurface, 0.78f))
         source.setTextColor(p.onSurface)
         val dim = alpha(p.onSurface, 0.70f)
