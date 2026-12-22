@@ -7,6 +7,7 @@
     android:background="@color/bg">
 
     <LinearLayout
+        android:id="@+id/content"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:clipChildren="false"
@@ -69,17 +70,24 @@
                 android:src="@drawable/art_placeholder" />
         </FrameLayout>
 
+        <!-- Equal flexible space above and below keeps the title centred between art and card -->
+        <Space
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="0.14"
+            android:minHeight="12dp" />
+
         <TextView
             android:id="@+id/title"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
             android:ellipsize="end"
             android:fontFamily="@font/manrope_extrabold"
             android:gravity="center"
-            android:maxLines="1"
+            android:letterSpacing="-0.01"
+            android:maxLines="2"
             android:textColor="@color/text"
-            android:textSize="20sp" />
+            android:textSize="26sp" />
 
         <TextView
             android:id="@+id/artist"
@@ -93,12 +101,17 @@
             android:textColor="#B3FFFFFF"
             android:textSize="14sp" />
 
+        <Space
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="0.14"
+            android:minHeight="12dp" />
+
         <!-- Controls card -->
         <LinearLayout
             android:id="@+id/panel"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="18dp"
             android:elevation="16dp"
             android:orientation="vertical"
             android:outlineAmbientShadowColor="#FF000000"

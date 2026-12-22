@@ -20,6 +20,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.view.View
+import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.ImageButton
 import android.widget.ImageView
@@ -75,6 +76,20 @@ class PlayerActivity : Activity() {
 
     private val hubListener: () -> Unit = { render() }
 
+    /** Classic: moves the SeekBar thumb every frame so it glides instead of jumping. */
+    private val smoothSeek = object : Runnable {
+        override fun run() {
+            val s = seek ?: return
+            val state = MediaHub.current?.playbackState
+            if (!dragging && seekIssuedAt == 0L && durationMs > 0 &&
+                state?.state == PlaybackState.STATE_PLAYING
+            ) {
+                s.progress = currentPosition(state).coerceAtMost(durationMs).toInt()
+            }
+            s.postOnAnimation(this)
+        }
+    }
+
     private val ticker = object : Runnable {
         override fun run() {
             if (CallState.inCall(this@PlayerActivity)) {
@@ -93,6 +108,13 @@ class PlayerActivity : Activity() {
         } else {
             @Suppress("DEPRECATION")
             window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED)
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            // Draw under the notch instead of leaving a black bar; content is padded below.
+            window.attributes = window.attributes.apply {
+                layoutInDisplayCutoutMode =
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            }
         }
         style = PlayerPrefs.style(this)
         buildUi()
@@ -116,6 +138,7 @@ class PlayerActivity : Activity() {
         MediaHub.addListener(hubListener)
         render()
         handler.post(ticker)
+        seek?.postOnAnimation(smoothSeek)
     }
 
     override fun onStop() {
@@ -125,6 +148,7 @@ class PlayerActivity : Activity() {
         }
         handler.removeCallbacks(ticker)
         handler.removeCallbacks(wakeCheck)
+        seek?.removeCallbacks(smoothSeek)
         wakeBanner.visibility = View.GONE
         MediaHub.removeListener(hubListener)
         MediaHub.playerShowing = false
@@ -139,6 +163,35 @@ class PlayerActivity : Activity() {
     @Deprecated("Back closes the player the same way the close button does.")
     override fun onBackPressed() {
         closeByUser()
+    }
+
+    /**
+     * The window draws under the notch; push the content (and Glow's close button) down by
+     * the notch height so nothing sits under the camera.
+     */
+    private fun applyCutoutPadding() {
+        val content = findViewById<View>(R.id.content) ?: return
+        val baseTop = content.paddingTop
+        val closeLp = if (style == PlayerPrefs.STYLE_GLOW) {
+            close.layoutParams as? ViewGroup.MarginLayoutParams
+        } else {
+            null
+        }
+        val baseCloseTop = closeLp?.topMargin ?: 0
+        root.setOnApplyWindowInsetsListener { _, insets ->
+            val top = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                insets.displayCutout?.safeInsetTop ?: 0
+            } else {
+                0
+            }
+            content.setPadding(content.paddingLeft, baseTop + top, content.paddingRight, content.paddingBottom)
+            closeLp?.let {
+                it.topMargin = baseCloseTop + top
+                close.layoutParams = it
+            }
+            insets
+        }
+        root.requestApplyInsets()
     }
 
     /** Not a user close: the player may come back when the call ends. */
@@ -233,7 +286,8 @@ class PlayerActivity : Activity() {
             }
         }
 
-        pulse?.smooth = style == PlayerPrefs.STYLE_GLOW
+        applyCutoutPadding()
+        pulse?.smooth = true
         pulse?.softEnergy = style == PlayerPrefs.STYLE_GLOW
         if (themed) applyColors(colors)
         render()
