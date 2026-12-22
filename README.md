@@ -16,6 +16,18 @@ media sessions. It never reads, stores, dismisses or changes notifications.
 - The timeline is disabled when the playing app does not support seeking or the
   duration is unknown.
 
+## Player styles
+
+Tap the palette button at the top of the player to choose a style. The choice is saved
+on the phone.
+
+- **Classic**: blurred album art behind the player, white controls, slim timeline.
+- **Pulse**: colours taken from the album art, controls raised for one-handed reach, and a
+  wave timeline. A pulse runs along the played part while music plays, and the wave goes
+  flat when it pauses.
+
+Music in MIUI **Dual Apps** clones can't be seen. Play it in the normal app instead.
+
 ## Build versions (pinned)
 
 | Tool | Version |
@@ -30,6 +42,12 @@ media sessions. It never reads, stores, dismisses or changes notifications.
 
 There is no Gradle wrapper jar in the repo. CI installs Gradle 8.2 with
 `gradle/actions/setup-gradle`.
+
+Builds are signed with a fixed key from the repository secrets
+`LOCKPLAYER_KEYSTORE_B64` and `LOCKPLAYER_KEYSTORE_PASSWORD`, so new APKs install over
+old ones and keep their permissions. Without those secrets the default debug key is used.
+
+Fonts: Manrope, under the SIL Open Font License (`licenses/OFL-Manrope.txt`).
 
 ## 1. Push to GitHub
 
@@ -95,5 +113,8 @@ app/src/main/java/com/example/lockplayer/
   PlayerActivity.kt        lock screen player UI
   MediaListenerService.kt  notification listener: media sessions, screen-on receiver
   MediaHub.kt              in-process shared state
+  PulseTimelineView.kt     animated wave timeline (Pulse style)
+  ArtPalette.kt            colours from album art (Pulse style)
+  PlayerPrefs.kt           saved player style
 .github/workflows/build.yml
 ```
