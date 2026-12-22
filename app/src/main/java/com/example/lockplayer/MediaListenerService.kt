@@ -6,12 +6,14 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.media.AudioManager
 import android.media.MediaMetadata
 import android.media.session.MediaController
 import android.media.session.MediaSession
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
 import android.os.Handler
+import android.os.Build
 import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
@@ -45,6 +47,18 @@ class MediaListenerService : NotificationListenerService() {
             updateSessions(list ?: emptyList(), initial = false)
         }
 
+    private var modeListener: AudioManager.OnModeChangedListener? = null
+    private var wasInCall = false
+
+    /** When a call ends, show the player again if music is playing (or was just paused). */
+    private fun onAudioModeChanged() {
+        val inCall = CallState.inCall(this)
+        if (wasInCall && !inCall) {
+            handler.postDelayed({ maybeOpenPlayer(allowRecentlyPaused = true) }, 1000)
+        }
+        wasInCall = inCall
+    }
+
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             if (intent.action == Intent.ACTION_SCREEN_ON) {
@@ -72,6 +86,12 @@ class MediaListenerService : NotificationListenerService() {
             registerReceiver(screenReceiver, IntentFilter(Intent.ACTION_SCREEN_ON))
             receiverRegistered = true
         }
+        wasInCall = CallState.inCall(this)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && modeListener == null) {
+            val l = AudioManager.OnModeChangedListener { handler.post { onAudioModeChanged() } }
+            getSystemService(AudioManager::class.java).addOnModeChangedListener(mainExecutor, l)
+            modeListener = l
+        }
     }
 
     override fun onListenerDisconnected() {
@@ -86,6 +106,10 @@ class MediaListenerService : NotificationListenerService() {
     }
 
     private fun teardown() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            modeListener?.let { getSystemService(AudioManager::class.java).removeOnModeChangedListener(it) }
+        }
+        modeListener = null
         if (receiverRegistered) {
             try {
                 unregisterReceiver(screenReceiver)
@@ -175,6 +199,8 @@ class MediaListenerService : NotificationListenerService() {
     private fun maybeOpenPlayer(allowRecentlyPaused: Boolean = false) {
         if (!connected) return
         if (MediaHub.suppressedUntilScreenOn || MediaHub.playerShowing) return
+        // A ringing or active call always wins: never cover the call screen.
+        if (CallState.inCall(this)) return
         val cur = MediaHub.current ?: return
         val recentlyPaused = allowRecentlyPaused &&
             cur.playbackState?.state == PlaybackState.STATE_PAUSED &&

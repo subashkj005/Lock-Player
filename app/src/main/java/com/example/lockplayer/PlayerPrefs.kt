@@ -6,6 +6,7 @@ import android.content.Context
 object PlayerPrefs {
     const val STYLE_CLASSIC = 1
     const val STYLE_PULSE = 2
+    const val STYLE_GLOW = 3
 
     private const val FILE = "player"
     private const val KEY_STYLE = "style"

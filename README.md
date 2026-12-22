@@ -25,6 +25,15 @@ phone.
 - **Pulse**: colours taken from the album art, controls raised for one-handed reach, and a
   glowing band timeline. Its top swells upward in a shape that is different for each
   track. While music plays, an energy glow runs from the start to the playing point.
+- **Glow**: the date and a large clock on top, big album art, and a shadowed controls card
+  with a round play button. The timeline thumb glides smoothly and the energy glow is
+  slower and softer.
+
+## Calls
+
+While a phone or calling-app call is ringing or in progress, Lock Player never shows, so
+the call screen is always on top. If the player was open, it steps aside. When the call
+ends it comes back if music is playing.
 
 Music in MIUI **Dual Apps** clones can't be seen. Play it in the normal app instead.
 

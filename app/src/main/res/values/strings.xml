@@ -34,5 +34,7 @@
     <string name="style_classic_desc">Blurred art, white controls</string>
     <string name="style_pulse">Pulse</string>
     <string name="style_pulse_desc">Album colours, glowing band</string>
+    <string name="style_glow">Glow</string>
+    <string name="style_glow_desc">Clock, round button, smooth band</string>
     <string name="wake_app">%1$s is asleep. Tap to wake it</string>
 </resources>

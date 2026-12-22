@@ -30,6 +30,7 @@ class MainActivity : Activity() {
 
         findViewById<View>(R.id.opt_classic).setOnClickListener { chooseStyle(PlayerPrefs.STYLE_CLASSIC) }
         findViewById<View>(R.id.opt_pulse).setOnClickListener { chooseStyle(PlayerPrefs.STYLE_PULSE) }
+        findViewById<View>(R.id.opt_glow).setOnClickListener { chooseStyle(PlayerPrefs.STYLE_GLOW) }
         showStyle()
 
         findViewById<View>(R.id.notif_button).setOnClickListener {
@@ -85,15 +86,17 @@ class MainActivity : Activity() {
     }
 
     private fun showStyle() {
-        val pulse = PlayerPrefs.style(this) == PlayerPrefs.STYLE_PULSE
-        findViewById<View>(R.id.opt_classic)
-            .setBackgroundResource(if (pulse) R.drawable.bg_option else R.drawable.bg_option_selected)
-        findViewById<View>(R.id.opt_pulse)
-            .setBackgroundResource(if (pulse) R.drawable.bg_option_selected else R.drawable.bg_option)
-        findViewById<ImageView>(R.id.radio_classic)
-            .setImageResource(if (pulse) R.drawable.radio_off else R.drawable.radio_on)
-        findViewById<ImageView>(R.id.radio_pulse)
-            .setImageResource(if (pulse) R.drawable.radio_on else R.drawable.radio_off)
+        val chosen = PlayerPrefs.style(this)
+        val options = listOf(
+            Triple(PlayerPrefs.STYLE_CLASSIC, R.id.opt_classic, R.id.radio_classic),
+            Triple(PlayerPrefs.STYLE_PULSE, R.id.opt_pulse, R.id.radio_pulse),
+            Triple(PlayerPrefs.STYLE_GLOW, R.id.opt_glow, R.id.radio_glow),
+        )
+        for ((style, card, radio) in options) {
+            val on = style == chosen
+            findViewById<View>(card).setBackgroundResource(if (on) R.drawable.bg_option_selected else R.drawable.bg_option)
+            findViewById<ImageView>(radio).setImageResource(if (on) R.drawable.radio_on else R.drawable.radio_off)
+        }
     }
 
     private fun refreshStatus() {

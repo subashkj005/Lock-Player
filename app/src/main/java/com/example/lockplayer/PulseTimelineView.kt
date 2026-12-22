@@ -72,6 +72,39 @@ class PulseTimelineView(context: Context, attrs: AttributeSet?) : View(context, 
             invalidate()
         }
 
+    /** Style 3: the thumb glides every frame, worked out from the playback speed. */
+    var smooth = false
+
+    /** Style 3: slower energy that fades in and out as a wide soft glow, with no spark. */
+    var softEnergy = false
+        set(v) {
+            field = v
+            energyMs = if (v) SOFT_ENERGY_MS else ENERGY_MS
+        }
+
+    private var energyMs = ENERGY_MS
+    private var anchorPos = 0L
+    private var anchorAt = 0L
+    private var anchorSpeed = 1f
+
+    /**
+     * Where playback was at [atElapsed] (elapsedRealtime) and how fast it moves. In smooth
+     * mode the thumb is extrapolated from this every frame. Ignored while dragging.
+     */
+    fun setAnchor(positionMs: Long, atElapsed: Long, speed: Float) {
+        if (dragging) return
+        anchorPos = positionMs
+        anchorAt = atElapsed
+        anchorSpeed = speed
+        this.positionMs = positionMs
+    }
+
+    private fun smoothPosition(): Long {
+        if (!playing || anchorAt <= 0L) return positionMs
+        val p = anchorPos + ((SystemClock.elapsedRealtime() - anchorAt) * anchorSpeed).toLong()
+        return if (durationMs > 0) p.coerceIn(0L, durationMs) else p.coerceAtLeast(0L)
+    }
+
     private val d = resources.displayMetrics.density
     private val pad = 9f * d
     private val baseThick = 2.5f * d
@@ -158,7 +191,11 @@ class PulseTimelineView(context: Context, attrs: AttributeSet?) : View(context, 
         val right = width - pad
         val span = right - left
         val lineY = height * 0.64f
-        val shown = if (dragging) dragMs else positionMs
+        val shown = when {
+            dragging -> dragMs
+            smooth -> smoothPosition()
+            else -> positionMs
+        }
         val frac = if (durationMs > 0) (shown.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
         val px = left + span * frac
 
@@ -185,8 +222,25 @@ class PulseTimelineView(context: Context, attrs: AttributeSet?) : View(context, 
             glowPaint.color = withAlpha(accent, 0.35f * dim)
             c.drawPath(path, glowPaint)
 
-            if (energyAlpha > 0.02f && px - left > 24f * d) {
-                val p = ((now - energyStart) % ENERGY_MS) / ENERGY_MS.toFloat()
+            if (softEnergy && energyAlpha > 0.02f && px - left > 24f * d) {
+                // Wide soft glow that fades in at the start and melts into the thumb.
+                val p = ((now - energyStart) % energyMs) / energyMs.toFloat()
+                val ex = left + (px - left) * p
+                val fade = kotlin.math.sin(PI_F * p)
+                val base = withAlpha(accent, 0.72f)
+                val bright = blend(base, withAlpha(Color.WHITE, 0.95f), 0.85f * fade * energyAlpha)
+                val back = 0.22f * span
+                val ahead = 0.13f * span
+                fillPaint.shader = LinearGradient(
+                    ex - back, 0f, ex + ahead, 0f,
+                    intArrayOf(base, bright, base),
+                    floatArrayOf(0f, back / (back + ahead), 1f),
+                    Shader.TileMode.CLAMP,
+                )
+                c.drawPath(path, fillPaint)
+                fillPaint.shader = null
+            } else if (energyAlpha > 0.02f && px - left > 24f * d) {
+                val p = ((now - energyStart) % energyMs) / energyMs.toFloat()
                 val ex = left + (px - left) * p
                 val base = withAlpha(accent, 0.72f)
                 val bright = blend(base, Color.WHITE, energyAlpha)
@@ -243,6 +297,8 @@ class PulseTimelineView(context: Context, attrs: AttributeSet?) : View(context, 
                 if (e.actionMasked == MotionEvent.ACTION_UP) dragMs = msAt(e.x)
                 dragging = false
                 positionMs = dragMs
+                anchorPos = dragMs
+                anchorAt = SystemClock.elapsedRealtime()
                 listener?.onSeekEnd(dragMs)
                 performClick()
             }
@@ -269,5 +325,7 @@ class PulseTimelineView(context: Context, attrs: AttributeSet?) : View(context, 
     companion object {
         private const val SAMPLES = 256
         private const val ENERGY_MS = 2200L
+        private const val SOFT_ENERGY_MS = 4500L
+        private const val PI_F = 3.1415927f
     }
 }

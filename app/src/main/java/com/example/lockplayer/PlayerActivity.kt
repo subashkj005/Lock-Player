@@ -6,6 +6,7 @@ import android.app.Activity
 import android.app.KeyguardManager
 import android.content.res.ColorStateList
 import android.graphics.Bitmap
+import android.graphics.Color
 import android.graphics.RenderEffect
 import android.graphics.Shader
 import android.graphics.drawable.GradientDrawable
@@ -27,8 +28,9 @@ import android.widget.TextView
 
 /**
  * Full-screen remote shown over the lock screen. Controls other apps' sessions only.
- * Two styles share this activity: Classic (blurred art, white controls) and
- * Pulse (album colours, glowing band timeline). The style is chosen on the setup screen.
+ * Three styles share this activity: Classic (blurred art, white controls), Pulse (album
+ * colours, glowing band timeline) and Glow (clock, round play button, smooth band).
+ * The style is chosen on the setup screen.
  */
 class PlayerActivity : Activity() {
 
@@ -75,6 +77,10 @@ class PlayerActivity : Activity() {
 
     private val ticker = object : Runnable {
         override fun run() {
+            if (CallState.inCall(this@PlayerActivity)) {
+                stepAsideForCall()
+                return
+            }
             updatePosition()
             handler.postDelayed(this, TICK_MS)
         }
@@ -94,6 +100,11 @@ class PlayerActivity : Activity() {
 
     override fun onStart() {
         super.onStart()
+        // A ringing or active call always wins: let the call screen show instead.
+        if (CallState.inCall(this)) {
+            stepAsideForCall()
+            return
+        }
         val chosen = PlayerPrefs.style(this)
         if (chosen != style) {
             style = chosen
@@ -108,6 +119,10 @@ class PlayerActivity : Activity() {
     }
 
     override fun onStop() {
+        if (!::wakeBanner.isInitialized) {
+            super.onStop()
+            return
+        }
         handler.removeCallbacks(ticker)
         handler.removeCallbacks(wakeCheck)
         wakeBanner.visibility = View.GONE
@@ -126,6 +141,11 @@ class PlayerActivity : Activity() {
         closeByUser()
     }
 
+    /** Not a user close: the player may come back when the call ends. */
+    private fun stepAsideForCall() {
+        finish()
+    }
+
     private fun closeByUser() {
         MediaHub.suppressedUntilScreenOn = true
         finish()
@@ -134,8 +154,14 @@ class PlayerActivity : Activity() {
     // ---------------------------------------------------------------- UI setup
 
     private fun buildUi() {
-        val pulseStyle = style == PlayerPrefs.STYLE_PULSE
-        setContentView(if (pulseStyle) R.layout.activity_player_pulse else R.layout.activity_player)
+        val themed = style != PlayerPrefs.STYLE_CLASSIC
+        setContentView(
+            when (style) {
+                PlayerPrefs.STYLE_PULSE -> R.layout.activity_player_pulse
+                PlayerPrefs.STYLE_GLOW -> R.layout.activity_player_glow
+                else -> R.layout.activity_player
+            }
+        )
         dragging = false
         artApplied = false
         lastArt = null
@@ -207,7 +233,9 @@ class PlayerActivity : Activity() {
             }
         }
 
-        if (pulseStyle) applyColors(colors)
+        pulse?.smooth = style == PlayerPrefs.STYLE_GLOW
+        pulse?.softEnergy = style == PlayerPrefs.STYLE_GLOW
+        if (themed) applyColors(colors)
         render()
     }
 
@@ -250,7 +278,7 @@ class PlayerActivity : Activity() {
             backdrop?.let { b ->
                 if (bmp != null) b.setImageBitmap(softBackdrop(bmp)) else b.setImageDrawable(null)
             }
-            if (style == PlayerPrefs.STYLE_PULSE) animateColors(ArtPalette.from(bmp))
+            if (style != PlayerPrefs.STYLE_CLASSIC) animateColors(ArtPalette.from(bmp))
         }
 
         val playing = MediaHub.isPlaying(c)
@@ -298,6 +326,11 @@ class PlayerActivity : Activity() {
         }
         val pos = currentPosition(state)
         if (durationMs > 0) seek?.progress = pos.coerceAtMost(durationMs).toInt()
+        pulse?.setAnchor(
+            if (state.state == PlaybackState.STATE_PLAYING) state.position else pos,
+            state.lastPositionUpdateTime,
+            state.playbackSpeed,
+        )
         pulse?.positionMs = pos
         elapsed.text = formatTime(pos)
     }
@@ -343,24 +376,34 @@ class PlayerActivity : Activity() {
 
     private fun applyColors(p: ArtPalette) {
         colors = p
-        if (style != PlayerPrefs.STYLE_PULSE) return
+        if (style == PlayerPrefs.STYLE_CLASSIC) return
+        val glow = style == PlayerPrefs.STYLE_GLOW
         val d = resources.displayMetrics.density
 
         root.background = GradientDrawable(
             GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(p.top, p.mid, p.bottom)
         )
         window.navigationBarColor = p.bottom
-        panel?.background = rounded(alpha(p.accent, 0.10f), 28f * d)
+        panel?.background = if (glow) {
+            // Solid card so its shadow shows: the mid colour lifted a little toward the accent.
+            rounded(blendOpaque(p.mid, p.accent, 0.16f), 28f * d)
+        } else {
+            rounded(alpha(p.accent, 0.10f), 28f * d)
+        }
         chip?.background = rounded(alpha(p.accent, 0.14f), 999f * d)
 
         val ripple = ColorStateList.valueOf(alpha(p.onSurface, 0.25f))
-        prev.background = RippleDrawable(ripple, oval(alpha(p.accent, 0.14f)), null)
-        next.background = RippleDrawable(ripple, oval(alpha(p.accent, 0.14f)), null)
+        // Glow: plain prev/next icons (ripple only), like the reference.
+        val sideFill = if (glow) null else oval(alpha(p.accent, 0.14f))
+        prev.background = RippleDrawable(ripple, sideFill, if (glow) oval(Color.WHITE) else null)
+        next.background = RippleDrawable(ripple, sideFill, if (glow) oval(Color.WHITE) else null)
         wakeBanner.background = RippleDrawable(ripple, rounded(alpha(p.accent, 0.18f), 999f * d), null)
         wakeBanner.setTextColor(p.onSurface)
         close.background = RippleDrawable(ripple, oval(alpha(p.accent, 0.14f)), null)
         play.background = RippleDrawable(
-            ColorStateList.valueOf(alpha(p.mid, 0.25f)), rounded(p.accent, 28f * d), null
+            ColorStateList.valueOf(alpha(p.mid, 0.25f)),
+            if (glow) oval(blendOpaque(p.onSurface, p.accent, 0.25f)) else rounded(p.accent, 28f * d),
+            null,
         )
 
         val light = ColorStateList.valueOf(p.onSurface)
@@ -370,6 +413,8 @@ class PlayerActivity : Activity() {
         play.imageTintList = ColorStateList.valueOf(p.mid)
 
         title.setTextColor(p.onSurface)
+        findViewById<TextView>(R.id.clock)?.setTextColor(alpha(p.onSurface, 0.92f))
+        findViewById<TextView>(R.id.date)?.setTextColor(alpha(p.onSurface, 0.78f))
         source.setTextColor(p.onSurface)
         val dim = alpha(p.onSurface, 0.70f)
         artist.setTextColor(dim)
@@ -378,6 +423,11 @@ class PlayerActivity : Activity() {
 
         pulse?.accent = p.accent
         pulse?.trackColor = alpha(p.onSurface, 0.25f)
+    }
+
+    private fun blendOpaque(a: Int, b: Int, t: Float): Int {
+        fun ch(shift: Int) = (((a shr shift) and 0xFF) * (1 - t) + ((b shr shift) and 0xFF) * t).toInt()
+        return (0xFF shl 24) or (ch(16) shl 16) or (ch(8) shl 8) or ch(0)
     }
 
     private fun rounded(color: Int, radius: Float) = GradientDrawable().apply {

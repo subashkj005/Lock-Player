@@ -55,13 +55,21 @@
                     </LinearLayout>
                     <TextView style="@style/Setup.OptionDesc" android:text="@string/style_classic_desc" />
                 </LinearLayout>
-                <LinearLayout android:id="@+id/opt_pulse" style="@style/Setup.Option" android:layout_marginStart="5dp">
+                <LinearLayout android:id="@+id/opt_pulse" style="@style/Setup.Option" android:layout_marginStart="5dp" android:layout_marginEnd="5dp">
                     <ImageView style="@style/Setup.OptionPreview" android:src="@drawable/preview_pulse" />
                     <LinearLayout style="@style/Setup.OptionRow">
                         <TextView style="@style/Setup.OptionName" android:text="@string/style_pulse" />
                         <ImageView android:id="@+id/radio_pulse" style="@style/Setup.Radio" />
                     </LinearLayout>
                     <TextView style="@style/Setup.OptionDesc" android:text="@string/style_pulse_desc" />
+                </LinearLayout>
+                <LinearLayout android:id="@+id/opt_glow" style="@style/Setup.Option" android:layout_marginStart="5dp">
+                    <ImageView style="@style/Setup.OptionPreview" android:src="@drawable/preview_glow" />
+                    <LinearLayout style="@style/Setup.OptionRow">
+                        <TextView style="@style/Setup.OptionName" android:text="@string/style_glow" />
+                        <ImageView android:id="@+id/radio_glow" style="@style/Setup.Radio" />
+                    </LinearLayout>
+                    <TextView style="@style/Setup.OptionDesc" android:text="@string/style_glow_desc" />
                 </LinearLayout>
             </LinearLayout>
         </LinearLayout>
