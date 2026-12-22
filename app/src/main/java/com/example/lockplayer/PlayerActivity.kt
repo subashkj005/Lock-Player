@@ -59,6 +59,9 @@ class PlayerActivity : Activity() {
     private var panel: View? = null
     private var chip: View? = null
 
+    // Glow only
+    private var notifs: NotifStack? = null
+
     /** Set when play was tapped; if playback hasn't started by then, the app is asleep. */
     private val wakeCheck = Runnable { checkStillAsleep() }
 
@@ -146,6 +149,7 @@ class PlayerActivity : Activity() {
         MediaHub.playerShowing = true
         MediaHub.addListener(hubListener)
         render()
+        notifs?.attach()
         handler.post(ticker)
         seek?.postOnAnimation(smoothSeek)
     }
@@ -158,6 +162,7 @@ class PlayerActivity : Activity() {
         handler.removeCallbacks(ticker)
         handler.removeCallbacks(wakeCheck)
         seek?.removeCallbacks(smoothSeek)
+        notifs?.detach()
         wakeBanner.visibility = View.GONE
         MediaHub.removeListener(hubListener)
         MediaHub.playerShowing = false
@@ -296,6 +301,10 @@ class PlayerActivity : Activity() {
         }
 
         applyCutoutPadding()
+        notifs?.detach()
+        notifs = findViewById<ViewGroup>(R.id.notif_overlay)?.let { ov ->
+            NotifStack(this, ov, art) { item -> openNotification(item) }
+        }
         pulse?.smooth = true
         pulse?.softEnergy = style == PlayerPrefs.STYLE_GLOW
         if (themed) applyColors(colors)
@@ -546,6 +555,32 @@ class PlayerActivity : Activity() {
             })
         } else {
             openApp()
+        }
+    }
+
+    /** Unlocks (the phone asks for PIN/fingerprint), then opens what the notification points to. */
+    private fun openNotification(item: NotifHub.Item) {
+        val open = {
+            try {
+                if (item.intent != null) {
+                    item.intent.send()
+                } else {
+                    packageManager.getLaunchIntentForPackage(item.pkg)?.let { startActivity(it) }
+                }
+            } catch (e: Exception) {
+                packageManager.getLaunchIntentForPackage(item.pkg)?.let { startActivity(it) }
+            }
+            NotifHub.hide(item.key)
+        }
+        val km = getSystemService(KeyguardManager::class.java)
+        if (km.isKeyguardLocked) {
+            km.requestDismissKeyguard(this, object : KeyguardManager.KeyguardDismissCallback() {
+                override fun onDismissSucceeded() {
+                    open()
+                }
+            })
+        } else {
+            open()
         }
     }
 

@@ -2,7 +2,7 @@
     <string name="app_name">Lock Player</string>
     <string name="setup_intro">A lock screen remote for audio already playing in other apps. Nothing leaves your phone.</string>
     <string name="notif_access">Notification access</string>
-    <string name="notif_access_desc">Finds and controls media sessions. Notifications are never read or changed.</string>
+    <string name="notif_access_desc">Finds and controls media sessions, and shows notifications from the apps you pick on the player. Nothing is stored or sent.</string>
     <string name="overlay">Display over other apps</string>
     <string name="overlay_desc">Lets the player open by itself when the phone is locked.</string>
     <string name="service">Background service</string>
@@ -37,4 +37,19 @@
     <string name="style_glow">Glow</string>
     <string name="style_glow_desc">Clock, round button, smooth band</string>
     <string name="wake_app">%1$s is asleep. Tap to wake it</string>
+    <string name="notif_new_one">New notification</string>
+    <string name="notif_new_many">%1$d new messages</string>
+    <string name="notif_unlock">Unlock to see</string>
+    <string name="notif_more">+%1$d more · %2$s</string>
+    <string name="notif_clear_all">Clear all</string>
+    <string name="notif_now">now</string>
+    <string name="notifs_title">Notifications on player</string>
+    <string name="notifs_desc">Style 3 shows up to 3 recent notifications from these apps over the album art. Swipe one away to hide it from the player.</string>
+    <string name="notifs_on">On</string>
+    <string name="notifs_off">Off</string>
+    <string name="notifs_choose">Choose apps</string>
+    <string name="notifs_apps_count">%1$d apps chosen</string>
+    <string name="change">Change ›</string>
+    <string name="choose_style">Choose player style</string>
+    <string name="choose_style_sub">Tap a style to use it on the lock screen</string>
 </resources>

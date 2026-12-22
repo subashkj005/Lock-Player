@@ -80,6 +80,61 @@
                 android:outlineSpotShadowColor="#FF000000"
                 android:scaleType="centerCrop"
                 android:src="@drawable/art_placeholder" />
+
+            <!-- Notifications over the (blurred) art; elevation keeps them above it -->
+            <LinearLayout
+                android:id="@+id/notif_overlay"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_gravity="top"
+                android:elevation="26dp"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <LinearLayout
+                    android:id="@+id/notif_stack"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:animateLayoutChanges="true"
+                    android:orientation="vertical" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/notif_more"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:ellipsize="end"
+                        android:fontFamily="@font/manrope_bold"
+                        android:maxLines="1"
+                        android:paddingStart="6dp"
+                        android:shadowColor="#66000000"
+                        android:shadowRadius="6"
+                        android:textColor="#B3FFFFFF"
+                        android:textSize="12sp" />
+
+                    <TextView
+                        android:id="@+id/notif_clear"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:background="@drawable/bg_notif_clear"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:fontFamily="@font/manrope_bold"
+                        android:gravity="center"
+                        android:minHeight="32dp"
+                        android:paddingStart="14dp"
+                        android:paddingEnd="14dp"
+                        android:text="@string/notif_clear_all"
+                        android:textColor="#F2FFFFFF"
+                        android:textSize="12.5sp" />
+                </LinearLayout>
+            </LinearLayout>
         </FrameLayout>
 
         <!-- Equal flexible space above and below keeps the title centred between art and card -->

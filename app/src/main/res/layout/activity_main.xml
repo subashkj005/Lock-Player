@@ -1,8 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/bg">
+
+<ScrollView
+    android:id="@+id/main_scroll"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -43,35 +48,64 @@
                 <TextView style="@style/Setup.CardTitle" android:text="@string/player_style" />
             </LinearLayout>
             <LinearLayout
+                android:id="@+id/style_current"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="12dp"
-                android:orientation="horizontal">
-                <LinearLayout android:id="@+id/opt_classic" style="@style/Setup.Option" android:layout_marginEnd="5dp">
-                    <ImageView style="@style/Setup.OptionPreview" android:src="@drawable/preview_classic" />
-                    <LinearLayout style="@style/Setup.OptionRow">
-                        <TextView style="@style/Setup.OptionName" android:text="@string/style_classic" />
-                        <ImageView android:id="@+id/radio_classic" style="@style/Setup.Radio" />
-                    </LinearLayout>
-                    <TextView style="@style/Setup.OptionDesc" android:text="@string/style_classic_desc" />
+                android:background="@drawable/bg_option"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:padding="10dp">
+                <ImageView
+                    android:id="@+id/style_current_preview"
+                    android:layout_width="56dp"
+                    android:layout_height="80dp"
+                    android:importantForAccessibility="no"
+                    android:scaleType="fitXY" />
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="14dp"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+                    <TextView
+                        android:id="@+id/style_current_name"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="@font/manrope_extrabold"
+                        android:textColor="@color/text"
+                        android:textSize="17sp" />
+                    <TextView
+                        android:id="@+id/style_current_desc"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:textColor="@color/text_dim"
+                        android:textSize="12.5sp" />
                 </LinearLayout>
-                <LinearLayout android:id="@+id/opt_pulse" style="@style/Setup.Option" android:layout_marginStart="5dp" android:layout_marginEnd="5dp">
-                    <ImageView style="@style/Setup.OptionPreview" android:src="@drawable/preview_pulse" />
-                    <LinearLayout style="@style/Setup.OptionRow">
-                        <TextView style="@style/Setup.OptionName" android:text="@string/style_pulse" />
-                        <ImageView android:id="@+id/radio_pulse" style="@style/Setup.Radio" />
-                    </LinearLayout>
-                    <TextView style="@style/Setup.OptionDesc" android:text="@string/style_pulse_desc" />
-                </LinearLayout>
-                <LinearLayout android:id="@+id/opt_glow" style="@style/Setup.Option" android:layout_marginStart="5dp">
-                    <ImageView style="@style/Setup.OptionPreview" android:src="@drawable/preview_glow" />
-                    <LinearLayout style="@style/Setup.OptionRow">
-                        <TextView style="@style/Setup.OptionName" android:text="@string/style_glow" />
-                        <ImageView android:id="@+id/radio_glow" style="@style/Setup.Radio" />
-                    </LinearLayout>
-                    <TextView style="@style/Setup.OptionDesc" android:text="@string/style_glow_desc" />
-                </LinearLayout>
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:fontFamily="@font/manrope_bold"
+                    android:text="@string/change"
+                    android:textColor="@color/accent"
+                    android:textSize="13.5sp" />
             </LinearLayout>
+        </LinearLayout>
+
+        <!-- Notifications on the player -->
+        <LinearLayout style="@style/Setup.Card">
+            <LinearLayout style="@style/Setup.Row">
+                <ImageView style="@style/Setup.IconTile" android:src="@drawable/ic_bell" android:tint="#FFFFC36B" />
+                <TextView style="@style/Setup.CardTitle" android:text="@string/notifs_title" />
+                <TextView android:id="@+id/notifs_toggle" style="@style/Setup.Pill" android:clickable="true" android:focusable="true" />
+            </LinearLayout>
+            <TextView style="@style/Setup.Desc" android:text="@string/notifs_desc" />
+            <TextView android:id="@+id/notifs_apps" style="@style/Setup.Desc" android:textColor="@color/text" />
+            <TextView android:id="@+id/notifs_choose" style="@style/Setup.Button" android:text="@string/notifs_choose" />
         </LinearLayout>
 
         <!-- Notification access -->
@@ -151,3 +185,60 @@
             android:textSize="15sp" />
     </LinearLayout>
 </ScrollView>
+
+    <!-- Style picker: styles stacked vertically over the blurred screen -->
+    <FrameLayout
+        android:id="@+id/style_picker"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="#A608080C"
+        android:clickable="true"
+        android:focusable="true"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:id="@+id/style_picker_list"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:orientation="vertical"
+            android:paddingStart="20dp"
+            android:paddingEnd="20dp">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:fontFamily="@font/manrope_extrabold"
+                android:gravity="center"
+                android:shadowColor="#99000000"
+                android:shadowRadius="12"
+                android:text="@string/choose_style"
+                android:textColor="@color/text"
+                android:textSize="23sp" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:layout_marginBottom="20dp"
+                android:gravity="center"
+                android:text="@string/choose_style_sub"
+                android:textColor="#FFC4C4CC"
+                android:textSize="13sp" />
+
+            <include android:id="@+id/pick_classic" layout="@layout/item_style" />
+            <include android:id="@+id/pick_pulse" layout="@layout/item_style" />
+            <include android:id="@+id/pick_glow" layout="@layout/item_style" />
+
+            <ImageButton
+                android:id="@+id/style_picker_close"
+                android:layout_width="52dp"
+                android:layout_height="52dp"
+                android:layout_gravity="center_horizontal"
+                android:layout_marginTop="14dp"
+                android:background="@drawable/bg_round_glass"
+                android:contentDescription="@string/close"
+                android:src="@drawable/ic_close" />
+        </LinearLayout>
+    </FrameLayout>
+</FrameLayout>

@@ -17,12 +17,15 @@ import android.os.Build
 import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
+import android.app.Notification
+import android.provider.Settings
 import android.service.notification.NotificationListenerService
+import android.service.notification.StatusBarNotification
 
 /**
- * Exists only so the system lets us call [MediaSessionManager.getActiveSessions].
- * It does not override onNotificationPosted/Removed and never reads, stores,
- * dismisses or modifies notifications.
+ * Lets the system give us [MediaSessionManager.getActiveSessions], and passes notifications
+ * from the apps the user picked to [NotifHub] (memory only) so Style 3 can show them.
+ * Notifications are never stored, logged, sent, dismissed or modified.
  */
 class MediaListenerService : NotificationListenerService() {
 
@@ -86,12 +89,91 @@ class MediaListenerService : NotificationListenerService() {
             registerReceiver(screenReceiver, IntentFilter(Intent.ACTION_SCREEN_ON))
             receiverRegistered = true
         }
+        loadNotifications()
+        NotifHub.reload = { loadNotifications() }
         wasInCall = CallState.inCall(this)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && modeListener == null) {
             val l = AudioManager.OnModeChangedListener { handler.post { onAudioModeChanged() } }
             getSystemService(AudioManager::class.java).addOnModeChangedListener(mainExecutor, l)
             modeListener = l
         }
+    }
+
+    override fun onNotificationPosted(sbn: StatusBarNotification?) {
+        sbn ?: return
+        val item = toItem(sbn)
+        if (item != null) NotifHub.put(item) else NotifHub.remove(sbn.key)
+    }
+
+    override fun onNotificationRemoved(sbn: StatusBarNotification?) {
+        sbn?.let { NotifHub.remove(it.key) }
+    }
+
+    private fun loadNotifications() {
+        NotifHub.clear()
+        val all = try {
+            activeNotifications ?: emptyArray()
+        } catch (e: Exception) {
+            emptyArray()
+        }
+        all.forEach { sbn -> toItem(sbn)?.let { NotifHub.put(it) } }
+    }
+
+    /** Keeps only alerts from the chosen apps; respects lock screen privacy. */
+    private fun toItem(sbn: StatusBarNotification): NotifHub.Item? {
+        if (!PlayerPrefs.notifsOn(this)) return null
+        if (sbn.packageName == packageName || sbn.packageName !in PlayerPrefs.notifApps(this)) return null
+        val n = sbn.notification ?: return null
+        if (sbn.isOngoing || n.flags and Notification.FLAG_FOREGROUND_SERVICE != 0) return null
+        if (n.category == Notification.CATEGORY_TRANSPORT || n.category == Notification.CATEGORY_CALL) return null
+        if (n.visibility == Notification.VISIBILITY_SECRET) return null
+        val app = appLabel(sbn.packageName)
+        val messages = n.extras.getParcelableArray(Notification.EXTRA_MESSAGES)?.size ?: 0
+        val count = maxOf(n.number, messages)
+        val hideContent = n.visibility != Notification.VISIBILITY_PUBLIC && !lockScreenShowsContent()
+        var title: String
+        var text: String
+        if (hideContent) {
+            val pub = n.publicVersion?.extras
+            title = pub?.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
+            text = pub?.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty()
+            if (title.isBlank()) {
+                title = if (count > 1) getString(R.string.notif_new_many, count) else getString(R.string.notif_new_one)
+                text = getString(R.string.notif_unlock)
+            }
+        } else {
+            val e = n.extras
+            title = (e.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE)
+                ?: e.getCharSequence(Notification.EXTRA_TITLE))?.toString().orEmpty()
+            text = (e.getCharSequence(Notification.EXTRA_TEXT)
+                ?: e.getCharSequence(Notification.EXTRA_BIG_TEXT))?.toString().orEmpty()
+        }
+        if (title.isBlank() && text.isBlank()) return null
+        return NotifHub.Item(
+            key = sbn.key,
+            pkg = sbn.packageName,
+            app = app,
+            title = title.ifBlank { app },
+            text = text,
+            postTime = sbn.postTime,
+            count = count,
+            groupKey = sbn.groupKey,
+            isSummary = n.flags and Notification.FLAG_GROUP_SUMMARY != 0,
+            intent = n.contentIntent,
+        )
+    }
+
+    /** The phone's "show notification content on the lock screen" switch; hides when unsure. */
+    private fun lockScreenShowsContent(): Boolean = try {
+        Settings.Secure.getInt(contentResolver, "lock_screen_allow_private_notifications", 1) != 0
+    } catch (e: Exception) {
+        false
+    }
+
+    private fun appLabel(pkg: String): String = try {
+        packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString()
+    } catch (e: Exception) {
+        pkg
     }
 
     override fun onListenerDisconnected() {
@@ -128,6 +210,8 @@ class MediaListenerService : NotificationListenerService() {
         tracked.clear()
         handler.removeCallbacksAndMessages(null)
         MediaHub.setCurrent(null)
+        NotifHub.reload = null
+        NotifHub.clear()
     }
 
     private fun updateSessions(list: List<MediaController>, initial: Boolean) {

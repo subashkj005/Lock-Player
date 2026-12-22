@@ -6,7 +6,10 @@ and a draggable timeline over the lock screen, without unlocking.
 
 It does not play or download media. It has no internet permission and does not log or
 send any data. It uses a notification listener only so that Android lets it see active
-media sessions. It never reads, stores, dismisses or changes notifications.
+media sessions, and so Style 3 can show notifications from the apps you pick (calls,
+WhatsApp, Slack, GPay, SMS by default). Those are held in memory only while shown: never
+stored, logged or sent, and never dismissed or changed. If your lock screen hides
+notification content, the player shows only a summary such as "3 new messages".
 
 ## How it behaves
 
@@ -131,7 +134,8 @@ it straight away for testing.
 app/src/main/java/com/example/lockplayer/
   MainActivity.kt          setup screen
   PlayerActivity.kt        lock screen player UI
-  MediaListenerService.kt  notification listener: media sessions, screen-on receiver
+  MediaListenerService.kt  notification listener: media sessions, chosen apps' notifications, screen-on receiver
+  NotifHub.kt / NotifStack.kt  in-memory notifications and Style 3's swipeable cards
   MediaHub.kt              in-process shared state
   PulseTimelineView.kt     animated wave timeline (Pulse style)
   ArtPalette.kt            colours from album art (Pulse style)
